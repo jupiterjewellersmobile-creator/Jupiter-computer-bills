@@ -138,6 +138,7 @@ document.getElementById('lf').onsubmit=e=>{e.preventDefault();
   <button id="histbtn">Saved Bills</button>
   <button id="dirbtn" class="hide">Data Folder</button>
   <button id="savebtn">Save (Ctrl+S)</button>
+  <button id="clrbtn">Clear</button>
   <button id="newbtn">New Bill</button>
   <button class="go" id="printbtn">Print</button>
 </div>
@@ -147,7 +148,7 @@ document.getElementById('lf').onsubmit=e=>{e.preventDefault();
   <h3 style="margin:0 0 8px">Saved Bills</h3>
   <input id="hq" placeholder="Search: bill no, name, mobile, date">
   <div id="hlist" style="max-height:55vh;overflow:auto"></div>
-  <button id="hbackup">Backup</button><button id="hrestore">Restore</button><button id="hclose">Close</button>
+  <button id="hbackup">Backup</button><button id="hrestore">Restore</button><button id="hall" style="background:#a83232;color:#fff">Delete All</button><button id="hclose">Close</button>
   <input id="hfile" type="file" accept=".json" class="hide">
 </dialog>
 
@@ -486,20 +487,35 @@ function openBill(rec){const t=rec.type;if(sheets[t].dataset.dirty)commit(sheets
 const esc=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const NAMES={sale:'Sale',repair:'Repair',adv:'Advance',loose:'Loose Gold',biscuit:'Biscuit',orn:'Ornaments',pv:'Voucher'};
 function listBills(){const f=$('#hq').value.toLowerCase();
- $('#hlist').innerHTML=allBills().reverse().filter(b=>(NAMES[b.type]+' '+b.bill+' '+b.date+' '+b.v.map(d=>d[0]).join(' ')).toLowerCase().includes(f))
- .map(b=>`<div class="li"><span>${NAMES[b.type]} ${esc(b.bill)} &middot; ${esc(b.date)}</span><button data-t="${b.type}" data-b="${esc(b.bill)}">Open</button></div>`).join('')||'<p>Bill onnum illa</p>'}
+ $('#hlist').innerHTML=allBills().reverse().filter(b=>!b.del&&(NAMES[b.type]+' '+b.bill+' '+b.date+' '+b.v.map(d=>d[0]).join(' ')).toLowerCase().includes(f))
+ .map(b=>`<div class="li"><span>${NAMES[b.type]} ${esc(b.bill)} &middot; ${esc(b.date)}</span><span style="white-space:nowrap"><button data-t="${b.type}" data-b="${esc(b.bill)}">Edit</button> <button data-del="1" data-t="${b.type}" data-b="${esc(b.bill)}" style="background:#a83232;color:#fff">Delete</button></span></div>`).join('')||'<p>Bill onnum illa</p>'}
 $('#stage').addEventListener('input',e=>{const s=e.target.closest('.sheet');if(s)s.dataset.dirty='1'});
 $('#histbtn').onclick=()=>{syncBills();$('#hq').value='';listBills();$('#histd').showModal()};
 $('#hq').oninput=listBills;$('#hclose').onclick=()=>$('#histd').close();
 $('#hlist').onclick=e=>{const b=e.target.closest('button');if(!b)return;
- const r=allBills().find(x=>x.type===b.dataset.t&&x.bill===b.dataset.b);$('#histd').close();if(r)openBill(r)};
+ const r=allBills().find(x=>x.type===b.dataset.t&&x.bill===b.dataset.b);if(!r)return;if(b.dataset.del)return delBill(r);$('#histd').close();openBill(r)};
+function fresh(type,no){const old=sheets[type],carry={usd:(q(old,'usd')||{}).value,rate:(q(old,'rate')||{}).value};
+ while(allBills().some(b=>b.type===type&&b.bill===no)&&nextNo(no)!==no)no=nextNo(no);
+ ls('jj_bill_'+type,no);const sh=build(type,carry);old.replaceWith(sh);sheets[type]=sh;show(cur)}
+function delBill(r){if(!confirm(NAMES[r.type]+' '+r.bill+' delete cheyyatte? Thirichu kittilla.'))return;
+ const a=allBills(),i=a.findIndex(b=>b.type===r.type&&b.bill===r.bill);if(i<0)return;
+ const d=a[i],sh=sheets[d.type],open=sh.dataset.old===d.bill,no=ls('jj_bill_'+d.type)||d.bill;
+ if(getJ('jj_cfg')){d.uid=d.uid||rnd();d.del=true;d.sent=false;d.bill+='~'+d.uid}else a.splice(i,1);
+ putBills(a);if(open)fresh(d.type,no);listBills();syncBills()}
+$('#hall').onclick=async()=>{await syncBills();const n=allBills().filter(b=>!b.del).length;if(!n)return alert('Delete cheyyaan bill illa');
+ if((prompt(n+' bill-um ella device-il ninnum delete aakum. Aadyam backup file download aakum. Urappaanenkil DELETE ennu type cheyyuka')||'').trim().toUpperCase()!=='DELETE')return;
+ $('#hbackup').click();const cloud=!!getJ('jj_cfg'),a=allBills();
+ a.forEach(d=>{if(cloud&&!d.del){d.uid=d.uid||rnd();d.del=true;d.sent=false;d.bill+='~'+d.uid}});putBills(cloud?a:[]);
+ Object.keys(sheets).forEach(t=>{if(sheets[t].dataset.old)fresh(t,ls('jj_bill_'+t))});listBills();syncBills()};
+$('#clrbtn').onclick=()=>{if(!confirm('Screen-ile bill clear cheyyatte? Save cheytha bills pokilla.'))return;
+ const sh=sheets[cur];fresh(cur,sh.dataset.old?ls('jj_bill_'+cur):q(sh,'bill').value)};
 $('#savebtn').onclick=()=>commit(sheets[cur]);
 $('#hbackup').onclick=()=>{const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([JSON.stringify({bills:allBills(),sups})],{type:'application/json'}));
  a.download='jupiter-bills-backup.json';a.click()};
 $('#hrestore').onclick=()=>$('#hfile').click();
 $('#hfile').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text()),m=new Map(allBills().map(b=>[b.type+'|'+b.bill,b]));
- d.bills.forEach(b=>{if(!m.has(b.type+'|'+b.bill))m.set(b.type+'|'+b.bill,b)});putBills([...m.values()]);listBills()}catch(err){alert('File shariyalla')}e.target.value=''};
+ d.bills.forEach(b=>{if(!b.del&&!m.has(b.type+'|'+b.bill))m.set(b.type+'|'+b.bill,Object.assign({},b,{sent:false}))});putBills([...m.values()]);listBills()}catch(err){alert('File shariyalla')}e.target.value=''};
 document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();
  if(k==='s'){e.preventDefault();commit(sheets[cur])}if(k==='p'){e.preventDefault();doPrint()}});
 
