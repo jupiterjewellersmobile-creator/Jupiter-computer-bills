@@ -163,8 +163,8 @@ document.getElementById('lf').onsubmit=e=>{e.preventDefault();
   <button id="ssave">Save</button><button id="sclear">Clear</button><button id="sclose">Close</button>
   <hr><div id="sstat" style="font:13px Arial">Sync off</div>
   <details><summary>Sync setup</summary>
-  <input id="surl" placeholder="Supabase Project URL">
-  <input id="skey" placeholder="anon / publishable key">
+  <input id="surl" class="hide" value="https://jntskjixbdkqddgyowag.supabase.co">
+  <input id="skey" class="hide" value="sb_publishable_oFv8Z6s1mMG0wNmwv9NHuw_lSnjLtsI">
   <input id="scode" type="password" placeholder="Shop code">
   <button id="sconn">Connect</button></details>
 </dialog>
@@ -520,7 +520,7 @@ async function sync(){const c=getJ('jj_cfg'),st=$('#sstat');if(!c||busy)return;b
  catch(e){st.textContent='Sync aayilla: '+e.message}
  busy=false;if(again)sync()}
 $('#sconn').onclick=()=>{const url=$('#surl').value.trim().replace(/\/(rest\/v1\/?)?$/,''),key=$('#skey').value.trim(),code=$('#scode').value.trim();
- if(!url||!key||!code)return alert('Moonnum type cheyyuka');
+ if(!url||!key||!code)return alert('Shop code type cheyyuka');
  ls('jj_cfg',JSON.stringify({url,key,code}));
  const def=DEFSUP.map(x=>JSON.stringify(x));
  sups.forEach(x=>queue({t:def.includes(JSON.stringify(x))?'seed':'add',name:x.name,data:x}));sync();syncBills()};
