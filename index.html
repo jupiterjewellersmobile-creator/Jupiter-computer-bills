@@ -402,10 +402,12 @@ function fitSheet(sh){if(!sh||!sh.classList.contains('active'))return;
 function renum(sh){rows(sh).forEach((tr,i)=>tr.querySelector('.sr').textContent=i+1)}
 function show(t){cur=t;$$('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
  Object.keys(sheets).forEach(k=>sheets[k].classList.toggle('active',k===t));fit();fitSheet(sheets[t])}
-function nextNo(s){const m=String(s).match(/^(.*?)(\d+)$/);return m?m[1]+String(+m[2]+1).padStart(m[2].length,'0'):s}
-function newBill(){const old=sheets[cur],bill=q(old,'bill').value,last=ls('jj_bill_'+cur);
- if(old.dataset.dirty)saveBill(old);
- const nb=old.dataset.old&&last&&old.dataset.old!==last?last:nextNo(bill);
+function nextNo(s){s=String(s).replace(/-[A-Z]{2}$/,'');const m=s.match(/^(.*?)(\d+)$/);return m?m[1]+String(+m[2]+1).padStart(m[2].length,'0'):s}
+async function newBill(){const old=sheets[cur],bill=q(old,'bill').value,last=ls('jj_bill_'+cur);
+ const prev=old.dataset.old;if(old.dataset.dirty)await commit(old);
+ const now=ls('jj_bill_'+cur)||last;
+ let nb=prev&&last&&prev!==last?now:nextNo(q(old,'bill').value);
+ if(getJ('jj_cfg'))while(allBills().some(b=>b.type===cur&&b.bill===nb)&&nextNo(nb)!==nb)nb=nextNo(nb);
  const carry={usd:(q(old,'usd')||{}).value,rate:(q(old,'rate')||{}).value,sup:(q(old,'sup')||{}).value};
  ls('jj_bill_'+cur,nb);const sh=build(cur,carry);old.replaceWith(sh);sheets[cur]=sh;show(cur)}
 function fit(){const st=$('#stage');const w=document.body.classList.contains('a4')?793.7:559.4;
@@ -413,7 +415,7 @@ function fit(){const st=$('#stage');const w=document.body.classList.contains('a4
 function setPaper(p){document.body.className=p;$('#pg').textContent='@page{size:'+(p==='a4'?'A4':'A5')+' portrait;margin:0}';fit();if(sheets[cur])fitSheet(sheets[cur])}
 window.addEventListener('beforeprint',()=>fitSheet(sheets[cur]));
 const dropClones=()=>$$('.sheet.clone').forEach(x=>x.remove());
-function doPrint(){dropClones();const sh=sheets[cur];saveBill(sh);fitSheet(sh);const c=$('#copies').value;
+async function doPrint(){dropClones();const sh=sheets[cur];await commit(sh);fitSheet(sh);const c=$('#copies').value;
  $$('.copy',sh).forEach(x=>x.textContent=(c==='Both'?'OFFICE':c.toUpperCase())+' COPY');
  if(c==='Both'){const k=sh.cloneNode(true),a=$$('input,select,textarea',sh),b=$$('input,select,textarea',k);
   a.forEach((x,i)=>b[i].value=x.value);k.classList.add('clone');$$('.copy',k).forEach(x=>x.textContent='PARTY COPY');$('#stage').appendChild(k)}
@@ -439,28 +441,59 @@ $('#supbtn').onclick=()=>{sync();listSups();clearSup();$('#supd').showModal()};
 const fields=sh=>$$('input,select,textarea',sh);
 function allBills(){try{return JSON.parse(ls('jj_hist')||'[]')}catch(e){return[]}}
 function putBills(a){ls('jj_hist',JSON.stringify(a));if(ls('jj_hist')!==JSON.stringify(a))alert('Save aayilla! Storage full aano ennu nokkuka.');toFolder()}
-function saveBill(sh){const type=sh.dataset.type,bill=q(sh,'bill').value,a=allBills(),
- i=a.findIndex(b=>b.type===type&&b.bill===bill);
- if(i>=0&&sh.dataset.old!==bill&&!confirm('Bill '+bill+' munpe save cheythittundu. Athinte mukalil ezhuthatte?'))return;
- const rec={type,bill,date:(q(sh,'idate')||{}).value||'',rows:$$('tbody tr',sh).length,
+const rnd=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+function saveBill(sh){const type=sh.dataset.type,f=q(sh,'bill'),a=allBills(),cloud=!!getJ('jj_cfg');let bill=f.value,i;
+ if(cloud){if(!sh.dataset.uid){while(a.some(b=>b.type===type&&b.bill===bill)&&nextNo(bill)!==bill)bill=nextNo(bill);f.value=bill;ls('jj_bill_'+type,bill)}
+  i=a.findIndex(b=>sh.dataset.uid?b.uid===sh.dataset.uid:b.type===type&&b.bill===bill)}
+ else i=a.findIndex(b=>b.type===type&&b.bill===bill);
+ if(i>=0&&sh.dataset.old!==bill&&sh.dataset.uid!==a[i].uid&&!confirm('Bill '+bill+' munpe save cheythittundu. Athinte mukalil ezhuthatte?'))return;
+ const uid=sh.dataset.uid||(i>=0&&a[i].uid)||rnd();
+ const rec={uid,type,bill,ok:i>=0&&!!a[i].ok,sent:false,date:(q(sh,'idate')||{}).value||'',rows:$$('tbody tr',sh).length,
   v:fields(sh).map(x=>[x.value,x.dataset.m||''])};
- if(i>=0)a[i]=rec;else a.push(rec);putBills(a);sh.dataset.old=bill;delete sh.dataset.dirty}
-function openBill(rec){const t=rec.type;if(sheets[t].dataset.dirty)saveBill(sheets[t]);
+ if(i>=0)a[i]=rec;else a.push(rec);putBills(a);sh.dataset.uid=uid;sh.dataset.old=bill;delete sh.dataset.dirty;return rec}
+
+/* bill sync */
+let dev=ls('jj_dev');if(!dev){const L='ABCDEFGHJKLMNPQRSTUVWXYZ',c=()=>L[Math.random()*L.length|0];dev=c()+c();ls('jj_dev',dev)}
+async function rpc(fn,body){const c=getJ('jj_cfg'),h={apikey:c.key,'Content-Type':'application/json'};if(c.key.startsWith('eyJ'))h.Authorization='Bearer '+c.key;
+ const r=await fetch(c.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,signal:AbortSignal.timeout(8000),body:JSON.stringify(Object.assign({p_code:c.code},body))});
+ if(!r.ok)throw new Error((await r.json().catch(()=>({}))).message||r.status);return r.json()}
+function patch(uid,ch){const a=allBills(),r=a.find(b=>b.uid===uid);if(r){Object.assign(r,ch);putBills(a)}}
+let chain=Promise.resolve();
+const later=fn=>chain=chain.then(fn).catch(e=>{$('#sstat').textContent='Bill sync aayilla: '+e.message});
+async function push(rec,isNew){const bill=await rpc('jj_bill',{p_rec:Object.assign({},rec,{dev,ok:true,sent:true}),p_new:isNew});
+ patch(rec.uid,{bill,ok:true,sent:true});return bill}
+function setNo(sh,bill){q(sh,'bill').value=bill;sh.dataset.old=bill}
+function commit(sh){const rec=saveBill(sh);if(!rec||!getJ('jj_cfg'))return Promise.resolve();
+ const type=rec.type,latest=ls('jj_bill_'+type)===rec.bill;
+ return later(async()=>{let bill;
+  try{bill=await push(rec,!rec.ok)}
+  catch(e){if(!rec.ok&&!/-[A-Z]{2}$/.test(rec.bill)){bill=rec.bill+'-'+dev;patch(rec.uid,{bill});setNo(sh,bill)}
+   alert('Internet/sync illa. Bill ee device-il save aayi: '+(bill||rec.bill));throw e}
+  if(bill!==rec.bill){setNo(sh,bill);if(latest)ls('jj_bill_'+type,bill)}})}
+const hash=t=>{let h=5381;for(const c of t)h=(h*33^c.charCodeAt(0))>>>0;return h.toString(36)+t.length};
+function syncBills(){if(!getJ('jj_cfg'))return chain;
+ return later(async()=>{const a=allBills();a.forEach(r=>{if(!r.uid)r.uid='old-'+hash(JSON.stringify([r.type,r.bill,r.v]))});putBills(a);
+  for(const r of a)if(!r.sent)await push(r,false);
+  const list=await rpc('jj_bills',{}),m=new Map(list.map(r=>[r.uid,r]));
+  allBills().forEach(r=>{if(!r.sent)m.set(r.uid,r)});
+  putBills([...m.values()].sort((x,y)=>x.date.localeCompare(y.date)));
+  if($('#histd').open)listBills();$('#sstat').textContent='Sync aayi \u2713'})}
+function openBill(rec){const t=rec.type;if(sheets[t].dataset.dirty)commit(sheets[t]);
  const sh=build(t),tb=$('tbody',sh);
  if(tb&&ROWS[t]){tb.innerHTML='';for(let i=0;i<rec.rows;i++)tb.insertAdjacentHTML('beforeend',ROWS[t]());renum(sh);fillSelects(sh)}
  fields(sh).forEach((x,i)=>{const d=rec.v[i];if(!d)return;x.value=d[0];if(d[1])x.dataset.m=d[1]});
- recalc(sh);sh.dataset.old=rec.bill;sheets[t].replaceWith(sh);sheets[t]=sh;show(t)}
+ recalc(sh);setNo(sh,rec.bill);if(rec.uid)sh.dataset.uid=rec.uid;sheets[t].replaceWith(sh);sheets[t]=sh;show(t)}
 const esc=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const NAMES={sale:'Sale',repair:'Repair',adv:'Advance',loose:'Loose Gold',biscuit:'Biscuit',orn:'Ornaments',pv:'Voucher'};
 function listBills(){const f=$('#hq').value.toLowerCase();
  $('#hlist').innerHTML=allBills().reverse().filter(b=>(NAMES[b.type]+' '+b.bill+' '+b.date+' '+b.v.map(d=>d[0]).join(' ')).toLowerCase().includes(f))
  .map(b=>`<div class="li"><span>${NAMES[b.type]} ${esc(b.bill)} &middot; ${esc(b.date)}</span><button data-t="${b.type}" data-b="${esc(b.bill)}">Open</button></div>`).join('')||'<p>Bill onnum illa</p>'}
 $('#stage').addEventListener('input',e=>{const s=e.target.closest('.sheet');if(s)s.dataset.dirty='1'});
-$('#histbtn').onclick=()=>{$('#hq').value='';listBills();$('#histd').showModal()};
+$('#histbtn').onclick=()=>{syncBills();$('#hq').value='';listBills();$('#histd').showModal()};
 $('#hq').oninput=listBills;$('#hclose').onclick=()=>$('#histd').close();
 $('#hlist').onclick=e=>{const b=e.target.closest('button');if(!b)return;
  const r=allBills().find(x=>x.type===b.dataset.t&&x.bill===b.dataset.b);$('#histd').close();if(r)openBill(r)};
-$('#savebtn').onclick=()=>saveBill(sheets[cur]);
+$('#savebtn').onclick=()=>commit(sheets[cur]);
 $('#hbackup').onclick=()=>{const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([JSON.stringify({bills:allBills(),sups})],{type:'application/json'}));
  a.download='jupiter-bills-backup.json';a.click()};
@@ -468,7 +501,7 @@ $('#hrestore').onclick=()=>$('#hfile').click();
 $('#hfile').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text()),m=new Map(allBills().map(b=>[b.type+'|'+b.bill,b]));
  d.bills.forEach(b=>{if(!m.has(b.type+'|'+b.bill))m.set(b.type+'|'+b.bill,b)});putBills([...m.values()]);listBills()}catch(err){alert('File shariyalla')}e.target.value=''};
 document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();
- if(k==='s'){e.preventDefault();saveBill(sheets[cur])}if(k==='p'){e.preventDefault();doPrint()}});
+ if(k==='s'){e.preventDefault();commit(sheets[cur])}if(k==='p'){e.preventDefault();doPrint()}});
 
 /* supplier sync */
 const getJ=(k,d)=>{try{return JSON.parse(ls(k))||d}catch(e){return d}};
@@ -490,7 +523,7 @@ $('#sconn').onclick=()=>{const url=$('#surl').value.trim().replace(/\/(rest\/v1\
  if(!url||!key||!code)return alert('Moonnum type cheyyuka');
  ls('jj_cfg',JSON.stringify({url,key,code}));
  const def=DEFSUP.map(x=>JSON.stringify(x));
- sups.forEach(x=>queue({t:def.includes(JSON.stringify(x))?'seed':'add',name:x.name,data:x}));sync()};
+ sups.forEach(x=>queue({t:def.includes(JSON.stringify(x))?'seed':'add',name:x.name,data:x}));sync();syncBills()};
 
 /* data folder (computer) */
 var dir=null,writing=Promise.resolve();
@@ -513,6 +546,7 @@ if(window.showDirectoryPicker){$('#dirbtn').classList.remove('hide');
   catch(e){if(e.name!=='AbortError')alert('Folder set aayilla: '+e.message)}}}
 
 /* init */
+setTimeout(syncBills);
 ['sale','repair','adv','loose','biscuit','orn','pv'].forEach(t=>{sheets[t]=build(t);$('#stage').appendChild(sheets[t])});
 $$('.tab').forEach(b=>b.onclick=()=>show(b.dataset.t));
 $('#paper').onchange=e=>setPaper(e.target.value);
