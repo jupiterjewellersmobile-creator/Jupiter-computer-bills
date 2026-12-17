@@ -113,7 +113,7 @@ dialog .li{display:flex;justify-content:space-between;align-items:center;border-
 <form id="lf" style="background:#fff;padding:22px;border-radius:10px;width:min(300px,90vw);display:grid;gap:10px;font:15px Arial">
 <b style="text-align:center">Jupiter Jewellers</b>
 <input id="lu" placeholder="User ID" autocapitalize="none" autocomplete="off" style="padding:10px">
-<input id="lp" type="password" inputmode="numeric" placeholder="Password" style="padding:10px">
+<input id="lp" type="text" inputmode="numeric" autocomplete="off" placeholder="Password" style="padding:10px;-webkit-text-security:disc">
 <button style="padding:10px;background:#b08d3c;color:#fff;border:0;border-radius:6px;font-weight:700">Login</button>
 <span id="le" style="color:#c00;text-align:center"></span></form></div>
 <script>
@@ -510,8 +510,7 @@ if(window.showDirectoryPicker){$('#dirbtn').classList.remove('hide');
   if(old){const x=JSON.parse(old),m=new Map(x.bills.map(b=>[b.type+'|'+b.bill,b]));allBills().forEach(b=>m.set(b.type+'|'+b.bill,b));
    (x.sups||[]).forEach(u=>{if(!sups.some(v=>v.name===u.name))sups.push(u)});ls('jj_hist',JSON.stringify([...m.values()]));ls('jj_sup',JSON.stringify(sups));fillSelects()}
   dir=d;await idb('readwrite',o=>o.put(d,'dir'));toFolder()}
-  catch(e){if(e.name!=='AbortError')alert('Folder set aayilla: '+e.message)}};
- $('#lf')&&$('#lf').addEventListener('submit',()=>toFolder())}
+  catch(e){if(e.name!=='AbortError')alert('Folder set aayilla: '+e.message)}}}
 
 /* init */
 ['sale','repair','adv','loose','biscuit','orn','pv'].forEach(t=>{sheets[t]=build(t);$('#stage').appendChild(sheets[t])});
