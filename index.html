@@ -93,6 +93,8 @@ dialog .li{display:flex;justify-content:space-between;align-items:center;border-
  #bar .tab{text-align:left}
  #bar .sp{min-height:8px}
 }
+.sheet .ratebar{display:none!important}
+.sheet:not([data-tax="1"]) .taxonly,.sheet[data-tax="1"] .ntx{display:none!important}
 @media screen{.sheet.clone{display:none!important}}
 @media print{
  #lock~*{display:none!important}
@@ -144,6 +146,10 @@ document.getElementById('lf').onsubmit=e=>{e.preventDefault();
 </div>
 <div id="stage"></div>
 <datalist id="supdl"></datalist>
+<dialog id="taxd" oncancel="return false">
+  <h3 style="margin:0 0 10px">Repair Bill</h3>
+  <button id="taxyes">Tax Bill (VAT 5%)</button> <button id="taxno">Without Tax</button>
+</dialog>
 <dialog id="histd">
   <h3 style="margin:0 0 8px">Saved Bills</h3>
   <input id="hq" placeholder="Search: bill no, name, mobile, date">
@@ -281,14 +287,15 @@ const TPL={
 <div class="kv" data-k="r_due"><label>Making charge due</label><b class="v" data-k="due"></b></div></div></div>
 <div class="row2">${pay('Amount Paid (AED)')}<div class="box" style="border:0"></div></div>${words()}${sigV()}`,
 
- repair:()=>header('REPAIR BILL',true)+`<div class="meta"><div class="box">${kv('Customer Name','cname')}${kv('Mobile No.','cmob','inputmode="tel"')}</div>
+ repair:()=>header('<span class="ntx">REPAIR BILL</span><span class="taxonly">TAX INVOICE - REPAIR</span>',true).replace('@gmail.com','@gmail.com<span class="taxonly"> &nbsp;|&nbsp; TRN: 100392484000003</span>')+`<div class="meta"><div class="box">${kv('Customer Name','cname')}${kv('Mobile No.','cmob','inputmode="tel"')}<div class="kv taxonly"><label>Emirates ID</label><input data-k="cid" data-x="1"></div></div>
 <div class="box">${kv('Bill No.','bill')}${kv('Date','idate')}</div></div>
 <div class="grow"><table><colgroup><col style="width:8%"><col><col style="width:12%"><col style="width:26%"><col class="noprint" style="width:2em"></colgroup>
 <thead><tr><th>Sr.</th><th>Item / Repair Work</th><th>CT</th><th>Amount (AED)</th><th class="noprint"></th></tr></thead><tbody></tbody>
 <tfoot><tr><td></td><td class="t">Total Amount</td><td></td><td data-k="rtot"></td><td class="noprint"></td></tr></tfoot></table>${addBtn()}</div>
 <div class="row2"><div class="box"><div class="kv"><label>Payment</label><select data-k="rmode"><option>Cash Paid</option><option>Not Paid</option><option>Card</option></select></div>
-<div class="kv hide" data-k="rcard"><label>RN No.</label><input data-k="rn"></div><div class="kv hide" data-k="rcard2"><label>AC No.</label><input data-k="acn"></div></div><div class="box" style="border:0"></div></div>
-<div class="note">Please bring this bill when collecting the item.</div>
+<div class="kv hide" data-k="rcard"><label>RN No.</label><input data-k="rn"></div><div class="kv hide" data-k="rcard2"><label>AC No.</label><input data-k="acn"></div></div><div class="box ntx" style="border:0"></div><div class="box taxonly"><div class="srow"><span>Amount (without VAT)</span><b data-k="wov"></b></div>
+<div class="srow"><span>VAT 5%</span><b data-k="vat"></b></div><div class="net"><span>Net Total (incl. VAT)</span><span data-k="net"></span></div></div></div>
+${words().replace('margin-top:.6em','margin-top:.6em;width:100%;flex:none')}<div class="note">Please bring this bill when collecting the item.</div>
 <div class="sig"><div>Customer Signature</div><div>Salesman Signature</div></div>`,
 
  adv:()=>header('ADVANCE BILL',true)+`<div class="meta"><div class="box">${kv('Customer Name','cname')}${kv('Mobile No.','cmob','inputmode="tel"')}${kv('Emirates ID','cid')}</div>
@@ -364,7 +371,7 @@ function recalc(sh){
   hid(sh,'cardx',!pk);npr(sh,'cardx',!pk);npr(sh,'paywrap',!paid);
   const bal=r2(net-paid),show=paid>0&&Math.abs(bal)>0.005;hid(sh,'balrow',!show);sett(sh,'bal',fm(bal));
   npr(sh,'ratebar',!(val(sh,'usd')||rate))}
- if(t==='repair'){let tt=0;rows(sh).forEach(tr=>{tt+=rv(tr,'ramt')});sett(sh,'rtot',fm(tt));const c=q(sh,'rmode').value==='Card';hid(sh,'rcard',!c);hid(sh,'rcard2',!c)}
+ if(t==='repair'){let tt=0;rows(sh).forEach(tr=>{tt+=rv(tr,'ramt')});sett(sh,'rtot',fm(tt));const w=r2(tt/1.05),v=r2(tt-w);sett(sh,'wov',fm(w));sett(sh,'vat',fm(v));sett(sh,'net',fm(tt));sett(sh,'words',aedWords(tt));const c=q(sh,'rmode').value==='Card';hid(sh,'rcard',!c);hid(sh,'rcard2',!c)}
  if(t==='adv'){const adv=val(sh,'aamt'),tot=val(sh,'stot'),prev=val(sh,'sprev'),c=q(sh,'amode').value==='Card';hid(sh,'acard',!c);hid(sh,'acard2',!c);
   sett(sh,'words',aedWords(adv));hid(sh,'abalrow',!tot);sett(sh,'abal',fm(tot-prev-adv))}
  if(t==='pv'){payAmt(sh,0);const b=val(sh,'bamt'),p=val(sh,'amt');hid(sh,'balbox',!b);sett(sh,'sbamt',fm(b));sett(sh,'spaid',fm(p));sett(sh,'sbal',fm(b-p))}
@@ -398,11 +405,15 @@ function build(type,carry){
  recalc(sh);return sh}
 function fitSheet(sh){if(!sh||!sh.classList.contains('active'))return;
  const z=sh.style.zoom;sh.style.zoom='1';sh.style.fontSize='';let fs=parseFloat(getComputedStyle(sh).fontSize),g=0;
- while(sh.scrollHeight>sh.clientHeight+1&&fs>9.5&&g++<90){fs-=0.4;sh.style.fontSize=fs+'px'}
+ const limit=sh.clientHeight-parseFloat(getComputedStyle(sh).paddingBottom),
+ low=()=>Math.max(0,...[...sh.children].map(c=>c.offsetTop+c.offsetHeight));
+ while((sh.scrollHeight>sh.clientHeight+1||low()>limit+1)&&fs>8&&g++<90){fs-=0.3;sh.style.fontSize=fs+'px'}
  sh.style.zoom=z}
 function renum(sh){rows(sh).forEach((tr,i)=>tr.querySelector('.sr').textContent=i+1)}
 function show(t){cur=t;$$('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
- Object.keys(sheets).forEach(k=>sheets[k].classList.toggle('active',k===t));fit();fitSheet(sheets[t])}
+ Object.keys(sheets).forEach(k=>sheets[k].classList.toggle('active',k===t));fit();fitSheet(sheets[t]);
+ const sh=sheets[t],d=$('#taxd');if(t==='repair'&&!sh.dataset.old&&!sh.dataset.dirty&&!d.open)d.showModal()}
+function chooseTax(v){const sh=sheets.repair;sh.dataset.tax=v;$('#taxd').close();recalc(sh)}
 function nextNo(s){s=String(s).replace(/-[A-Z]{2}$/,'');const m=s.match(/^(.*?)(\d+)$/);return m?m[1]+String(+m[2]+1).padStart(m[2].length,'0'):s}
 async function newBill(){const old=sheets[cur],bill=q(old,'bill').value,last=ls('jj_bill_'+cur);
  const prev=old.dataset.old;if(old.dataset.dirty)await commit(old);
@@ -439,7 +450,7 @@ $('#sclear').onclick=clearSup;$('#sclose').onclick=()=>$('#supd').close();
 $('#supbtn').onclick=()=>{sync();listSups();clearSup();$('#supd').showModal()};
 
 /* saved bills */
-const fields=sh=>$$('input,select,textarea',sh);
+const fields=sh=>{const a=$$('input,select,textarea',sh);return[...a.filter(x=>!x.dataset.x),...a.filter(x=>x.dataset.x)]};
 function allBills(){try{return JSON.parse(ls('jj_hist')||'[]')}catch(e){return[]}}
 function putBills(a){ls('jj_hist',JSON.stringify(a));if(ls('jj_hist')!==JSON.stringify(a))alert('Save aayilla! Storage full aano ennu nokkuka.');toFolder()}
 const rnd=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -449,7 +460,7 @@ function saveBill(sh){const type=sh.dataset.type,f=q(sh,'bill'),a=allBills(),clo
  else i=a.findIndex(b=>b.type===type&&b.bill===bill);
  if(i>=0&&sh.dataset.old!==bill&&sh.dataset.uid!==a[i].uid&&!confirm('Bill '+bill+' munpe save cheythittundu. Athinte mukalil ezhuthatte?'))return;
  const uid=sh.dataset.uid||(i>=0&&a[i].uid)||rnd();
- const rec={uid,type,bill,ok:i>=0&&!!a[i].ok,sent:false,date:(q(sh,'idate')||{}).value||'',rows:$$('tbody tr',sh).length,
+ const rec={uid,type,bill,tax:sh.dataset.tax==='1',ok:i>=0&&!!a[i].ok,sent:false,date:(q(sh,'idate')||{}).value||'',rows:$$('tbody tr',sh).length,
   v:fields(sh).map(x=>[x.value,x.dataset.m||''])};
  if(i>=0)a[i]=rec;else a.push(rec);putBills(a);sh.dataset.uid=uid;sh.dataset.old=bill;delete sh.dataset.dirty;return rec}
 
@@ -482,13 +493,14 @@ function syncBills(){if(!getJ('jj_cfg'))return chain;
 function openBill(rec){const t=rec.type;if(sheets[t].dataset.dirty)commit(sheets[t]);
  const sh=build(t),tb=$('tbody',sh);
  if(tb&&ROWS[t]){tb.innerHTML='';for(let i=0;i<rec.rows;i++)tb.insertAdjacentHTML('beforeend',ROWS[t]());renum(sh);fillSelects(sh)}
- fields(sh).forEach((x,i)=>{const d=rec.v[i];if(!d)return;x.value=d[0];if(d[1])x.dataset.m=d[1]});
- recalc(sh);setNo(sh,rec.bill);if(rec.uid)sh.dataset.uid=rec.uid;sheets[t].replaceWith(sh);sheets[t]=sh;show(t)}
+ const fl=fields(sh),vals=rec.v.slice();if(t==='repair'&&vals.length===fl.length-1)vals.splice(fl.findIndex(x=>x.dataset.k==='cid'),0,['','']);
+ fl.forEach((x,i)=>{const d=vals[i];if(!d)return;x.value=d[0];if(d[1])x.dataset.m=d[1]});
+ if(t==='repair')sh.dataset.tax=rec.tax?'1':'0';recalc(sh);setNo(sh,rec.bill);if(rec.uid)sh.dataset.uid=rec.uid;sheets[t].replaceWith(sh);sheets[t]=sh;show(t)}
 const esc=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const NAMES={sale:'Sale',repair:'Repair',adv:'Advance',loose:'Loose Gold',biscuit:'Biscuit',orn:'Ornaments',pv:'Voucher'};
 function listBills(){const f=$('#hq').value.toLowerCase();
  $('#hlist').innerHTML=allBills().reverse().filter(b=>!b.del&&(NAMES[b.type]+' '+b.bill+' '+b.date+' '+b.v.map(d=>d[0]).join(' ')).toLowerCase().includes(f))
- .map(b=>`<div class="li"><span>${NAMES[b.type]} ${esc(b.bill)} &middot; ${esc(b.date)}</span><span style="white-space:nowrap"><button data-t="${b.type}" data-b="${esc(b.bill)}">Edit</button> <button data-del="1" data-t="${b.type}" data-b="${esc(b.bill)}" style="background:#a83232;color:#fff">Delete</button></span></div>`).join('')||'<p>Bill onnum illa</p>'}
+ .map(b=>`<div class="li"><span>${NAMES[b.type]}${b.tax?' (Tax)':''} ${esc(b.bill)} &middot; ${esc(b.date)}</span><span style="white-space:nowrap"><button data-t="${b.type}" data-b="${esc(b.bill)}">Edit</button> <button data-del="1" data-t="${b.type}" data-b="${esc(b.bill)}" style="background:#a83232;color:#fff">Delete</button></span></div>`).join('')||'<p>Bill onnum illa</p>'}
 $('#stage').addEventListener('input',e=>{const s=e.target.closest('.sheet');if(s)s.dataset.dirty='1'});
 $('#histbtn').onclick=()=>{syncBills();$('#hq').value='';listBills();$('#histd').showModal()};
 $('#hq').oninput=listBills;$('#hclose').onclick=()=>$('#histd').close();
@@ -509,6 +521,8 @@ $('#hall').onclick=async()=>{await syncBills();const n=allBills().filter(b=>!b.d
  Object.keys(sheets).forEach(t=>{if(sheets[t].dataset.old)fresh(t,ls('jj_bill_'+t))});listBills();syncBills()};
 $('#clrbtn').onclick=()=>{if(!confirm('Screen-ile bill clear cheyyatte? Save cheytha bills pokilla.'))return;
  const sh=sheets[cur];fresh(cur,sh.dataset.old?ls('jj_bill_'+cur):q(sh,'bill').value)};
+$('.tab[data-t="repair"]').addEventListener('pointerdown',()=>{if(cur==='repair'&&!$('#taxd').open)setTimeout(()=>{if(!$('#taxd').open)$('#taxd').showModal()},250)});
+$('#taxyes').onclick=()=>chooseTax('1');$('#taxno').onclick=()=>chooseTax('0');
 $('#savebtn').onclick=()=>commit(sheets[cur]);
 $('#hbackup').onclick=()=>{const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([JSON.stringify({bills:allBills(),sups})],{type:'application/json'}));
