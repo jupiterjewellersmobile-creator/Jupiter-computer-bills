@@ -95,6 +95,21 @@ dialog .li{display:flex;justify-content:space-between;align-items:center;border-
 }
 .sheet .ratebar{display:none!important}
 .sheet:not([data-tax="1"]) .taxonly,.sheet[data-tax="1"] .ntx{display:none!important}
+.sg2{display:flex;gap:1.4em;margin-top:auto;padding-top:.8em}
+.sg2>div{flex:1;text-align:center;font-size:.85em}
+.sg2 textarea,.sg2 input{resize:none;overflow:hidden;width:100%;text-align:center;border:0;border-bottom:1px dashed #555;background:transparent;font:inherit;padding:.2em 0}
+.sg2 .ln{border-top:1px solid #222;margin-top:2.4em;padding-top:.25em}
+.sg2 b{display:block;margin-bottom:.2em}
+.kv.rel{position:relative}
+.dobw{display:flex;align-items:center;gap:.4em;min-width:0}
+.dobw input{flex:1;min-width:0}
+.dobw .ag{white-space:nowrap;font-size:.85em;padding-right:.4em;color:#1b2a4a}
+.sheet[data-type=og] .meta{grid-template-columns:1.6fr 1fr}
+.sheet[data-type=og] .kv{grid-template-columns:33% 1fr}
+.sheet[data-type=og] textarea{resize:none;overflow:hidden;font:inherit}
+.sheet[data-type=og] [data-k=cid]{font-size:.92em;letter-spacing:0;white-space:nowrap}
+.sug{position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid #888;z-index:5;max-height:13em;overflow:auto;font-size:.9em;text-align:left;box-shadow:0 4px 10px #0003}
+.sug div{padding:.45em .6em;cursor:pointer;border-bottom:1px solid #eee}
 @media screen{.sheet.clone{display:none!important}}
 @media print{
  #lock~*{display:none!important}
@@ -132,10 +147,11 @@ document.getElementById('lf').onsubmit=e=>{e.preventDefault();
   <button class="tab" data-t="loose">Loose Gold</button>
   <button class="tab" data-t="biscuit">Biscuit Bar</button>
   <button class="tab" data-t="orn">Ornaments</button>
+  <button class="tab" data-t="og">Old Gold Buy</button>
   <button class="tab" data-t="pv">Payment Voucher</button>
   <span class="sp"></span>
   <select id="paper"><option value="a5">A5</option><option value="a4">A4</option></select>
-  <select id="copies"><option>Office</option><option>Party</option><option>Both</option></select>
+  <select id="copies"><option value="Office">Office</option><option value="Party">Party</option><option value="Both">Both</option></select>
   <button id="supbtn">Suppliers</button>
   <button id="histbtn">Saved Bills</button>
   <button id="dirbtn" class="hide">Data Folder</button>
@@ -146,6 +162,7 @@ document.getElementById('lf').onsubmit=e=>{e.preventDefault();
 </div>
 <div id="stage"></div>
 <datalist id="supdl"></datalist>
+<datalist id="natdl"><option value="India"><option value="Pakistan"><option value="Bangladesh"><option value="Nepal"><option value="Sri Lanka"><option value="Philippines"><option value="Indonesia"><option value="Afghanistan"><option value="Iran"><option value="Oman"><option value="United Arab Emirates"><option value="Yemen"><option value="Egypt"><option value="Sudan"><option value="Jordan"><option value="Syria"><option value="Lebanon"><option value="Ethiopia"><option value="Kenya"><option value="Uganda"><option value="Nigeria"></datalist>
 <dialog id="taxd" oncancel="return false">
   <h3 style="margin:0 0 10px">Repair Bill</h3>
   <button id="taxyes">Tax Bill (VAT 5%)</button> <button id="taxno">Without Tax</button>
@@ -247,6 +264,7 @@ const ROWS={
  loose:()=>`<tr><td class="sr"></td><td><input data-k="desc" class="l"></td><td>${NI('g')}</td><td>${NI('p')}</td><td>${NI('gv','auto money')}</td>${XB}</tr>`,
  biscuit:()=>`<tr><td class="sr"></td><td><input data-k="desc" class="l"></td><td><input data-k="qty" class="num" value="1" inputmode="decimal"></td><td>${NI('g')}</td><td>${NI('p','auto')}</td><td>${NI('gv','auto money')}</td><td><select data-k="mm"><option value="g">/g</option><option value="pc">/pc</option></select></td><td>${NI('mr','money')}</td><td>${NI('mc','auto money')}</td>${XB}</tr>`,
  orn:()=>`<tr><td class="sr"></td><td><input data-k="desc" class="l"></td><td>${CT}</td><td><input data-k="qty" class="num" value="1" inputmode="decimal"></td><td>${NI('g')}</td><td>${NI('pur')}</td><td>${NI('p','auto')}</td><td><select data-k="mm"><option value="g">/g</option><option value="pc">/pc</option></select></td><td>${NI('mr','money')}</td><td>${NI('mc','auto money')}</td>${XB}</tr>`,
+ og:()=>`<tr><td class="sr"></td><td><input data-k="desc" class="l"></td><td>${CT}</td><td>${NI('g')}</td><td>${NI('p')}</td><td>${NI('gv','auto money')}</td>${XB}</tr>`,
  repair:()=>`<tr><td class="sr"></td><td><input data-k="desc" class="l"></td><td>${CT}</td><td>${NI('ramt','money')}</td>${XB}</tr>`,
  sale:()=>`<tr><td class="sr"></td><td><input data-k="desc" class="l"></td><td>${CT}</td><td><input data-k="qty" class="num" value="1" inputmode="decimal"></td><td>${NI('g')}</td><td>${NI('ramt','money')}</td>${XB}</tr>`
 };
@@ -287,6 +305,15 @@ const TPL={
 <div class="kv" data-k="r_due"><label>Making charge due</label><b class="v" data-k="due"></b></div></div></div>
 <div class="row2">${pay('Amount Paid (AED)')}<div class="box" style="border:0"></div></div>${words()}${sigV()}`,
 
+og:()=>header('OLD GOLD PURCHASE',true)+`<div class="meta"><div class="box"><div class="kv"><label>Customer Name</label><textarea data-k="cname" rows="1"></textarea></div>${kv('Mobile No.','cmob','inputmode="tel"')}${kv('Emirates ID','cid','inputmode="numeric" placeholder="784-0000-0000000-0"')}<div class="kv"><label>Date of Birth</label><div class="dobw"><input data-k="dob" inputmode="numeric" placeholder="dd-mm-yyyy"><span class="ag">Age <b data-k="age"></b></span></div></div>${kv('Nationality','nat','list="natdl" autocomplete="off"')}<div class="kv rel"><label>Location</label><textarea data-k="loc" rows="2" autocomplete="off"></textarea><div class="sug noprint hide"></div></div></div>
+<div class="box">${kv('Police Bill No.','bill')}${kv('Book Bill No.','bbook')}${kv('Date','idate')}</div></div>
+<div class="grow"><table><colgroup><col style="width:8%"><col><col style="width:11%"><col style="width:16%"><col style="width:17%"><col style="width:22%"><col class="noprint" style="width:2em"></colgroup>
+<thead><tr><th>Sr.</th><th>Description</th><th>CT</th><th>Weight (g)</th><th>Rate/g (AED)</th><th>Amount (AED)</th><th class="noprint"></th></tr></thead><tbody></tbody>
+<tfoot><tr><td></td><td class="t">Total</td><td></td><td data-k="tg"></td><td></td><td data-k="tv"></td><td class="noprint"></td></tr></tfoot></table>${addBtn()}</div>
+<div class="row2"><div class="box"><div class="kv"><label>Payment</label><select data-k="omode"><option>Cash</option><option>Exchange</option></select></div>
+<div class="kv hide" data-k="oex"><label>Sale Bill No.</label><input data-k="xbill"></div></div><div class="box" style="border:0"></div></div>
+${words().replace('margin-top:.6em','margin-top:.6em;width:100%;flex:none')}
+<div class="sg2"><div><b>Buyer</b><textarea data-k="bname" rows="1"></textarea><div class="ln">Name &amp; Signature</div></div><div><b>Seller</b><textarea data-k="sname" rows="1"></textarea><div class="ln">Name &amp; Signature</div></div></div>`,
  repair:()=>header('<span class="ntx">REPAIR BILL</span><span class="taxonly">TAX INVOICE - REPAIR</span>',true).replace('@gmail.com','@gmail.com<span class="taxonly"> &nbsp;|&nbsp; TRN: 100392484000003</span>')+`<div class="meta"><div class="box">${kv('Customer Name','cname')}${kv('Mobile No.','cmob','inputmode="tel"')}<div class="kv taxonly"><label>Emirates ID</label><input data-k="cid" data-x="1"></div></div>
 <div class="box">${kv('Bill No.','bill')}${kv('Date','idate')}</div></div>
 <div class="grow"><table><colgroup><col style="width:8%"><col><col style="width:12%"><col style="width:26%"><col class="noprint" style="width:2em"></colgroup>
@@ -327,7 +354,7 @@ ${words()}<div class="sig"><div>Customer Signature</div><div>Salesman Signature<
 <div class="kv hide" data-k="balrow"><label>Balance</label><b class="v" data-k="bal"></b></div></div>
 <div class="box"><div class="srow"><span>Amount (without VAT)</span><b data-k="wov"></b></div>
 <div class="srow"><span>VAT <input data-k="vatp" class="num mini" value="5" inputmode="decimal">%</span><b data-k="vat"></b></div>
-<div class="net"><span>Net Total (incl. VAT)</span><span data-k="net"></span></div></div></div>
+<div class="net"><span>Net Total</span><span data-k="net"></span></div></div></div>
 <div class="note">If any of the items in this bill is returned we will refund the value of gold at current market rate. Making charge and cost of stones are not refundable.</div>
 <div class="sig"><div>Customer Signature</div><div>Salesman Signature</div><div>Company Stamp</div></div>`
 };
@@ -371,6 +398,11 @@ function recalc(sh){
   hid(sh,'cardx',!pk);npr(sh,'cardx',!pk);npr(sh,'paywrap',!paid);
   const bal=r2(net-paid),show=paid>0&&Math.abs(bal)>0.005;hid(sh,'balrow',!show);sett(sh,'bal',fm(bal));
   npr(sh,'ratebar',!(val(sh,'usd')||rate))}
+ if(t==='og'){let tg=0,tv=0;rows(sh).forEach(tr=>{setAuto(re(tr,'gv'),rv(tr,'g')*rv(tr,'p'),2);tg+=rv(tr,'g');tv+=rv(tr,'gv')});sett(sh,'tg',f3(tg));sett(sh,'tv',fm(tv));sett(sh,'words',aedWords(tv));hid(sh,'oex',q(sh,'omode').value!=='Exchange');
+  const m=(q(sh,'dob').value||'').match(/^(\d\d)-(\d\d)-(\d{4})$/);let age='';
+  if(m){const d=+m[1],mo=+m[2],y=+m[3],t=new Date(),dt=new Date(y,mo-1,d);
+   if(y>=1900&&dt.getFullYear()===y&&dt.getMonth()===mo-1&&dt.getDate()===d&&dt<=t){let a=t.getFullYear()-y;if(t.getMonth()+1<mo||(t.getMonth()+1===mo&&t.getDate()<d))a--;age=String(a)}else age='?'}
+  sett(sh,'age',age);$$('textarea',sh).forEach(grow)}
  if(t==='repair'){let tt=0;rows(sh).forEach(tr=>{tt+=rv(tr,'ramt')});sett(sh,'rtot',fm(tt));const w=r2(tt/1.05),v=r2(tt-w);sett(sh,'wov',fm(w));sett(sh,'vat',fm(v));sett(sh,'net',fm(tt));sett(sh,'words',aedWords(tt));const c=q(sh,'rmode').value==='Card';hid(sh,'rcard',!c);hid(sh,'rcard2',!c)}
  if(t==='adv'){const adv=val(sh,'aamt'),tot=val(sh,'stot'),prev=val(sh,'sprev'),c=q(sh,'amode').value==='Card';hid(sh,'acard',!c);hid(sh,'acard2',!c);
   sett(sh,'words',aedWords(adv));hid(sh,'abalrow',!tot);sett(sh,'abal',fm(tot-prev-adv))}
@@ -380,7 +412,7 @@ function recalc(sh){
 /* sheets */
 const sheets={};let cur='sale';
 if(ls('jj_ver')!=='4'){['repair','adv'].forEach(t=>{try{localStorage.removeItem('jj_bill_'+t)}catch(e){}});ls('jj_ver','4')}
-const DEFNO={loose:'1',biscuit:'B01',orn:'OR01',sale:'1',repair:'REP01',pv:'PV01',adv:'ADV01'};
+const DEFNO={loose:'1',biscuit:'B01',orn:'OR01',sale:'1',repair:'REP01',og:'OG01',pv:'PV01',adv:'ADV01'};
 function stamp(sh){const x=q(sh,'time');if(x&&!x.value)x.value=nowT()}
 function build(type,carry){
  const sh=document.createElement('section');sh.className='sheet';sh.dataset.type=type;sh.innerHTML=TPL[type]();
@@ -393,6 +425,7 @@ function build(type,carry){
   recalc(sh)});
  sh.addEventListener('focusin',e=>{const x=e.target;if(x.classList&&x.classList.contains('money')&&x.value){x.value=String(n(x.value));if(x.select)x.select()}});
  sh.addEventListener('focusout',e=>{const x=e.target;if(x.classList&&x.classList.contains('money')&&x.value.trim()!=='')x.value=n(x.value).toFixed(2)+' AED'});
+ sh.addEventListener('input',e=>locInput(sh,e.target));
  sh.addEventListener('change',e=>{if(e.target.dataset.k==='sup')fillSup(sh);recalc(sh)});
  sh.addEventListener('click',e=>{
   if(e.target.closest('.addrow')){$('tbody',sh).insertAdjacentHTML('beforeend',ROWS[type]());renum(sh);recalc(sh)}
@@ -403,6 +436,33 @@ function build(type,carry){
  if(q(sh,'sup')&&type!=='pv'){q(sh,'sup').value=(carry&&carry.sup)||sups[0].name;fillSup(sh)}
  if(carry&&carry.usd){set('usd',carry.usd);set('rate',carry.rate);stamp(sh)}
  recalc(sh);return sh}
+const PLACES=`Al Nakheel|nakhil,nakheel;Dafan Al Nakheel|dafan;Dafan Al Khor|dafan khor;Al Hamra|hamra,hamra village;Al Jazeera Al Hamra|jazeera,jazirah,hamra village;Al Marjan Island|marjan;Mina Al Arab|mina arab;Al Dhait|dhait,dhaith,dhayt,dhayth,al dhayt,daith,dayth,dayt;Al Dhait North|dhait north,dhaith north,dhayt north,dhait shamali,dhaith shamali,dhait al shamali,shamali;Al Dhait South|dhait south,dhaith south,dhayt south,dhait janubi,dhaith janubi,dhait al janubi,dhayth janubi,janubi;Al Mamourah|mamoura,mamora,mamourah;Al Mairid|maared,mareed,mayrid;Julfar|julphar,julpar,jolfar;Khuzam|khozam;Al Qusaidat|qusaidat,gusaidat;Ghalilah|ghalila,ghaleelah;Rams|al rams;Digdaga|dagdaga,digdagga;Shamal|al shamal;Sha'am|shaam,sham;Al Sidroh|sidroh,sidrah,sedra;Al Uraibi|uraibi,oraibi;Al Rafaah|rafaa,rafah;Al Ghail|ghail;Al Jeer|jeer,jir;Khatt|khat;Wadi Bih|wadi beeh,bih;Wadi Haqil|haqil;Wadi Shah|shah;Al Kharran|kharan,kharran;Al Nadiyah|nadiya;Al Hudaibah|hudaiba;Al Qawasim Corniche|corniche,qawasim;Al Seer|seer,sir;Wadi Al Qor|qor,wadi qor,wadi alqor;Khor Khwair|khor khuwair,khuwair,khwair;Al Burairat|burairat,bureirat;Al Huwaylat|huwaylat,huwailat;Wadi Naqab|naqab;Jebel Jais|jais,jabal jais,jabal jays;Dhayah|dhaya,dhayah fort;RAKEZ|rak free zone,rak economic zone,free zone`.split(';').map(x=>{const[a,b]=x.split('|');return{n:a,a:'Ras Al Khaimah, UAE',k:[a.toLowerCase(),...(b||'').split(',')]}})
+.concat(`Ras Al Khaimah|rak,ras alkhaimah,ras al khaima;Umm Al Quwain|uaq,umm alquwain;Ajman|ajman city;Sharjah|sharja;Dubai|dubay;Fujairah|fujeirah,fujaira;Khor Fakkan|khorfakkan,khor fakan;Kalba|kalbah;Dibba Al Fujairah|dibba fujairah;Dibba Al Hisn|dibba sharjah;Masafi|masafy;Al Dhaid|dhaid;Masfout|musfut;Falaj Al Mualla|falaj`.split(';').map(x=>{const[a,b]=x.split('|');return{n:a,a:'UAE',k:[a.toLowerCase(),...b.split(',')]}}))
+.concat(`Khasab|khassab,kasab,kasaab;Bukha|bukhah,bokha;Dibba Al Baya|dibba oman,dibba musandam,bayah;Madha|madah;Kumzar|kumzar;Tibat|tebat;Lima|limah;Qida|qada,qadah`.split(';').map(x=>{const[a,b]=x.split('|');return{n:a,a:'Musandam, Oman',k:[a.toLowerCase(),...b.split(',')]}}))
+.concat(`Muscat|masqat,maskat;Sohar|suhar`.split(';').map(x=>{const[a,b]=x.split('|');return{n:a,a:'Oman',k:[a.toLowerCase(),...b.split(',')]}}));
+const learned=()=>{try{return JSON.parse(ls('jj_places')||'[]')}catch(e){return[]}};
+function learnPlace(v){v=(v||'').trim();if(v.length<3)return;const a=learned();if(a.includes(v)||PLACES.some(p=>v===p.n+', '+p.a))return;a.push(v);ls('jj_places',JSON.stringify(a.slice(-500)))}
+function findPlaces(q){q=q.toLowerCase();const hit=[];PLACES.forEach(p=>{const m=p.k.findIndex(k=>k.includes(q));if(m>=0)hit.push([p.k.some(k=>k.startsWith(q))?0:1,p.n+', '+p.a])});
+ learned().forEach(t=>{if(t.toLowerCase().includes(q))hit.push([0,t])});return hit.sort((a,b)=>a[0]-b[0]).map(h=>h[1])}
+const BBOX='&bbox=55.5,25.3,56.6,26.6';
+const grow=x=>{if(x.scrollHeight>0){x.style.height='auto';x.style.height=x.scrollHeight+'px'}};
+let locN=0,locT;
+function locInput(sh,x){const k=x.dataset&&x.dataset.k;
+ if(k==='cname'){const s=q(sh,'sname');if(s&&(!s.value||s.dataset.auto==='1')){s.value=x.value;s.dataset.auto='1';grow(s)}}
+ if(k==='sname')x.dataset.auto='';
+ if(x.tagName==='TEXTAREA'&&sh.dataset.type==='og'){if(x.value.includes('\n'))x.value=x.value.replace(/\n/g,' ');grow(x)}
+ if(k==='dob'){const d=x.value.replace(/\D/g,'').slice(0,8),f=[d.slice(0,2),d.slice(2,4),d.slice(4)].filter(Boolean).join('-');if(x.value!==f)x.value=f}
+ if(k==='cid'){const d=x.value.replace(/\D/g,'');if(d.startsWith('784')&&d.length<=15){const f=[d.slice(0,3),d.slice(3,7),d.slice(7,14),d.slice(14)].filter(Boolean).join('-');if(x.value!==f)x.value=f}}
+ if(k!=='loc'||sh._skip)return;const box=$('.sug',sh),v=x.value.trim(),id=++locN;clearTimeout(locT);
+ if(v.length<3){box.classList.add('hide');return}
+ const L0=findPlaces(v).slice(0,8);
+ const draw=L=>{L=[...L0,...L].filter((t,i,a)=>a.indexOf(t)===i).slice(0,8);box.innerHTML=L.map(t=>'<div>'+esc(t)+'</div>').join('');box.classList.toggle('hide',!L.length)};
+ draw([]);
+ const lab=f=>{const o=f.properties,a=[o.name,o.street,o.district,o.city,o.state,o.country].filter(Boolean);return a.filter((t,i)=>t!==a[i-1]).join(', ').replace('United Arab Emirates','UAE')};
+ const get=async u=>(await (await fetch('https://photon.komoot.io/api/?lang=en&limit=6&lat=25.79&lon=55.94&q='+encodeURIComponent(v)+u,{signal:AbortSignal.timeout(6000)})).json()).features.map(lab);
+ if(L0.length>=3)return;
+ locT=setTimeout(async()=>{try{let L=await get(BBOX);if(id!==locN)return;if(L.length<3)L=L.concat(await get(''));if(id!==locN)return;draw(L)}catch(e){}},400);
+ box.onpointerdown=e=>{const d=e.target.closest('div');if(!d)return;e.preventDefault();sh._skip=true;x.value=d.textContent;x.dispatchEvent(new Event('input',{bubbles:true}));sh._skip=false;box.classList.add('hide')}}
 function fitSheet(sh){if(!sh||!sh.classList.contains('active'))return;
  const z=sh.style.zoom;sh.style.zoom='1';sh.style.fontSize='';let fs=parseFloat(getComputedStyle(sh).fontSize),g=0;
  const limit=sh.clientHeight-parseFloat(getComputedStyle(sh).paddingBottom),
@@ -411,7 +471,7 @@ function fitSheet(sh){if(!sh||!sh.classList.contains('active'))return;
  sh.style.zoom=z}
 function renum(sh){rows(sh).forEach((tr,i)=>tr.querySelector('.sr').textContent=i+1)}
 function show(t){cur=t;$$('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
- Object.keys(sheets).forEach(k=>sheets[k].classList.toggle('active',k===t));fit();fitSheet(sheets[t]);
+ Object.keys(sheets).forEach(k=>sheets[k].classList.toggle('active',k===t));$('#copies').options[1].text=t==='og'?'Customer':'Party';$$('textarea',sheets[t]).forEach(grow);fit();fitSheet(sheets[t]);
  const sh=sheets[t],d=$('#taxd');if(t==='repair'&&!sh.dataset.old&&!sh.dataset.dirty&&!d.open)d.showModal()}
 function chooseTax(v){const sh=sheets.repair;sh.dataset.tax=v;$('#taxd').close();recalc(sh)}
 function nextNo(s){s=String(s).replace(/-[A-Z]{2}$/,'');const m=s.match(/^(.*?)(\d+)$/);return m?m[1]+String(+m[2]+1).padStart(m[2].length,'0'):s}
@@ -428,9 +488,10 @@ function setPaper(p){document.body.className=p;$('#pg').textContent='@page{size:
 window.addEventListener('beforeprint',()=>fitSheet(sheets[cur]));
 const dropClones=()=>$$('.sheet.clone').forEach(x=>x.remove());
 async function doPrint(){dropClones();const sh=sheets[cur];await commit(sh);fitSheet(sh);const c=$('#copies').value;
- $$('.copy',sh).forEach(x=>x.textContent=(c==='Both'?'OFFICE':c.toUpperCase())+' COPY');
+ const P=sh.dataset.type==='og'?'CUSTOMER':'PARTY';
+ $$('.copy',sh).forEach(x=>x.textContent=(c==='Both'?'OFFICE':c==='Party'?P:c.toUpperCase())+' COPY');
  if(c==='Both'){const k=sh.cloneNode(true),a=$$('input,select,textarea',sh),b=$$('input,select,textarea',k);
-  a.forEach((x,i)=>b[i].value=x.value);k.classList.add('clone');$$('.copy',k).forEach(x=>x.textContent='PARTY COPY');$('#stage').appendChild(k)}
+  a.forEach((x,i)=>b[i].value=x.value);k.classList.add('clone');$$('.copy',k).forEach(x=>x.textContent=P+' COPY');$('#stage').appendChild(k)}
  window.print()}
 window.addEventListener('afterprint',()=>{dropClones();$$('.copy').forEach(x=>x.textContent='OFFICE COPY')});
 
@@ -459,6 +520,7 @@ function saveBill(sh){const type=sh.dataset.type,f=q(sh,'bill'),a=allBills(),clo
   i=a.findIndex(b=>sh.dataset.uid?b.uid===sh.dataset.uid:b.type===type&&b.bill===bill)}
  else i=a.findIndex(b=>b.type===type&&b.bill===bill);
  if(i>=0&&sh.dataset.old!==bill&&sh.dataset.uid!==a[i].uid&&!confirm('Bill '+bill+' munpe save cheythittundu. Athinte mukalil ezhuthatte?'))return;
+ if(type==='og')learnPlace((q(sh,'loc')||{}).value);
  const uid=sh.dataset.uid||(i>=0&&a[i].uid)||rnd();
  const rec={uid,type,bill,tax:sh.dataset.tax==='1',ok:i>=0&&!!a[i].ok,sent:false,date:(q(sh,'idate')||{}).value||'',rows:$$('tbody tr',sh).length,
   v:fields(sh).map(x=>[x.value,x.dataset.m||''])};
@@ -494,13 +556,15 @@ function openBill(rec){const t=rec.type;if(sheets[t].dataset.dirty)commit(sheets
  const sh=build(t),tb=$('tbody',sh);
  if(tb&&ROWS[t]){tb.innerHTML='';for(let i=0;i<rec.rows;i++)tb.insertAdjacentHTML('beforeend',ROWS[t]());renum(sh);fillSelects(sh)}
  const fl=fields(sh),vals=rec.v.slice();if(t==='repair'&&vals.length===fl.length-1)vals.splice(fl.findIndex(x=>x.dataset.k==='cid'),0,['','']);
+ if(t==='og'&&vals.length===fl.length-1)vals.splice(fl.findIndex(x=>x.dataset.k==='bbook'),0,['','']);
  fl.forEach((x,i)=>{const d=vals[i];if(!d)return;x.value=d[0];if(d[1])x.dataset.m=d[1]});
  if(t==='repair')sh.dataset.tax=rec.tax?'1':'0';recalc(sh);setNo(sh,rec.bill);if(rec.uid)sh.dataset.uid=rec.uid;sheets[t].replaceWith(sh);sheets[t]=sh;show(t)}
 const esc=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-const NAMES={sale:'Sale',repair:'Repair',adv:'Advance',loose:'Loose Gold',biscuit:'Biscuit',orn:'Ornaments',pv:'Voucher'};
+const NAMES={sale:'Sale',repair:'Repair',adv:'Advance',loose:'Loose Gold',biscuit:'Biscuit',orn:'Ornaments',og:'Old Gold',pv:'Voucher'};
 function listBills(){const f=$('#hq').value.toLowerCase();
  $('#hlist').innerHTML=allBills().reverse().filter(b=>!b.del&&(NAMES[b.type]+' '+b.bill+' '+b.date+' '+b.v.map(d=>d[0]).join(' ')).toLowerCase().includes(f))
  .map(b=>`<div class="li"><span>${NAMES[b.type]}${b.tax?' (Tax)':''} ${esc(b.bill)} &middot; ${esc(b.date)}</span><span style="white-space:nowrap"><button data-t="${b.type}" data-b="${esc(b.bill)}">Edit</button> <button data-del="1" data-t="${b.type}" data-b="${esc(b.bill)}" style="background:#a83232;color:#fff">Delete</button></span></div>`).join('')||'<p>Bill onnum illa</p>'}
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.sug'))$$('.sug').forEach(b=>b.classList.add('hide'))});
 $('#stage').addEventListener('input',e=>{const s=e.target.closest('.sheet');if(s)s.dataset.dirty='1'});
 $('#histbtn').onclick=()=>{syncBills();$('#hq').value='';listBills();$('#histd').showModal()};
 $('#hq').oninput=listBills;$('#hclose').onclick=()=>$('#histd').close();
@@ -577,7 +641,7 @@ if(window.showDirectoryPicker){$('#dirbtn').classList.remove('hide');
 
 /* init */
 setTimeout(syncBills);
-['sale','repair','adv','loose','biscuit','orn','pv'].forEach(t=>{sheets[t]=build(t);$('#stage').appendChild(sheets[t])});
+['sale','repair','adv','loose','biscuit','orn','og','pv'].forEach(t=>{sheets[t]=build(t);$('#stage').appendChild(sheets[t])});
 $$('.tab').forEach(b=>b.onclick=()=>show(b.dataset.t));
 $('#paper').onchange=e=>setPaper(e.target.value);
 $('#newbtn').onclick=newBill;$('#printbtn').onclick=doPrint;
