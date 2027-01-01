@@ -1,0 +1,28 @@
+name: keepalive
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions:
+  actions: write
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping database
+        run: |
+          KEY='sb_publishable_oFv8Z6s1mMG0wNmwv9NHuw_lSnjLtsI'
+          for i in 1 2 3; do
+            R=$(curl -s -m 30 -X POST 'https://jntskjixbdkqddgyowag.supabase.co/rest/v1/rpc/jj_bills' \
+              -H "apikey: $KEY" -H 'Content-Type: application/json' \
+              -d '{"p_code":"keepalive-ping"}') || R=''
+            echo "$R"
+            # "wrong shop code" vannaal database unarnnirikkunnu
+            echo "$R" | grep -q 'wrong shop code' || exit 1
+            sleep 10
+          done
+      - name: Keep schedule enabled
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable keepalive.yml --repo "$GITHUB_REPOSITORY"
