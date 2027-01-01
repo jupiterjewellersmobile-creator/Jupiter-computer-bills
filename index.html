@@ -519,9 +519,10 @@ async function makePDF(){if(pdfBusy)return;const sh=sheets[cur];if(await commit(
  catch(e){alert('PDF undaakkaan pattiyilla. Internet nokki veendum amarthuka.')}
  finally{hold.remove();pdfBusy=false}}
 function showPDF(f){const d=document.createElement('dialog'),url=URL.createObjectURL(f);
- d.innerHTML='<h3 style="margin:0 0 10px">PDF ready</h3><button data-a="s">Print / Share</button> <button data-a="d">Save</button> <button data-a="x">Close</button>';
+ d.innerHTML='<h3 style="margin:0 0 10px">PDF ready</h3><button data-a="s">Send to customer</button> <button data-a="d">Save to folder</button> <button data-a="x">Close</button>';
  d.onclick=async e=>{const a=e.target.dataset.a;if(!a)return;
   if(a==='s'&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(err){}return}
+  if(a==='d'&&window.showSaveFilePicker){try{const h=await showSaveFilePicker({id:'jjbills',suggestedName:f.name,types:[{description:'PDF',accept:{'application/pdf':['.pdf']}}]});const w=await h.createWritable();await w.write(f);await w.close()}catch(err){if(err.name!=='AbortError')alert('Save aayilla')}return}
   if(a!=='x'){const l=document.createElement('a');l.href=url;l.download=f.name;l.click();return}
   d.close();d.remove();URL.revokeObjectURL(url)};
  document.body.appendChild(d);d.showModal()}
@@ -686,7 +687,7 @@ setTimeout(syncBills);
 ['sale','repair','adv','loose','biscuit','orn','og','pv'].forEach(t=>{sheets[t]=build(t);$('#stage').appendChild(sheets[t])});
 $$('.tab').forEach(b=>b.onclick=()=>show(b.dataset.t));
 $('#paper').onchange=e=>setPaper(e.target.value);
-$('#newbtn').onclick=newBill;$('#printbtn').onclick=MOB?makePDF:doPrint;
+$('#newbtn').onclick=newBill;$('#printbtn').onclick=doPrint;
 window.addEventListener('resize',fit);
 setPaper('a5');show('sale');
 })();
