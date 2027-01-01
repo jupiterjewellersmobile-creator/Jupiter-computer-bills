@@ -110,6 +110,7 @@ dialog .li{display:flex;justify-content:space-between;align-items:center;border-
 .sheet[data-type=og] [data-k=cid]{font-size:.92em;letter-spacing:0;white-space:nowrap}
 .sug{position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid #888;z-index:5;max-height:13em;overflow:auto;font-size:.9em;text-align:left;box-shadow:0 4px 10px #0003}
 .sug div{padding:.45em .6em;cursor:pointer;border-bottom:1px solid #eee}
+body .sheet[data-cancel]::after{content:'CANCELLED';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-30deg);font:800 4.5em Arial;color:rgba(200,0,0,.35);border:.08em solid rgba(200,0,0,.35);padding:0 .25em;pointer-events:none;white-space:nowrap}
 @media screen{.sheet.clone{display:none!important}}
 @media print{
  #lock~*{display:none!important}
@@ -525,6 +526,7 @@ function saveBill(sh){const type=sh.dataset.type,f=q(sh,'bill'),a=allBills(),clo
  if(a.some(b=>b.type===type&&b.bill===bill&&!b.del&&!mine(b))){alert({sale:'Sale',repair:'Repair',adv:'Advance',loose:'Loose Gold',biscuit:'Biscuit',orn:'Ornaments',og:'Old Gold',pv:'Voucher'}[type]+' bill '+bill+' already und! Vere number kodukkuka.');return}
  i=a.findIndex(mine);
  if(type==='og')learnPlace((q(sh,'loc')||{}).value);
+ if(i>=0&&a[i].cancel){sh.dataset.cancel='1';if(sh.dataset.dirty){alert('Cancel cheytha bill maattaan pattilla');delete sh.dataset.dirty}return a[i]}
  const uid=sh.dataset.uid||(i>=0&&a[i].uid)||rnd();
  const rec={uid,type,bill,tax:sh.dataset.tax==='1',ok:i>=0&&!!a[i].ok,sent:false,date:(q(sh,'idate')||{}).value||'',rows:$$('tbody tr',sh).length,
   v:fields(sh).map(x=>[x.value,x.dataset.m||''])};
@@ -563,21 +565,26 @@ function openBill(rec){const t=rec.type;if(sheets[t].dataset.dirty&&commit(sheet
  const fl=fields(sh),vals=rec.v.slice();if(t==='repair'&&vals.length===fl.length-1)vals.splice(fl.findIndex(x=>x.dataset.k==='cid'),0,['','']);
  if(t==='og'&&vals.length===fl.length-1)vals.splice(fl.findIndex(x=>x.dataset.k==='bbook'),0,['','']);
  fl.forEach((x,i)=>{const d=vals[i];if(!d)return;x.value=d[0];if(d[1])x.dataset.m=d[1]});
- if(t==='repair')sh.dataset.tax=rec.tax?'1':'0';recalc(sh);setNo(sh,rec.bill);if(rec.uid)sh.dataset.uid=rec.uid;sheets[t].replaceWith(sh);sheets[t]=sh;show(t)}
+ if(t==='repair')sh.dataset.tax=rec.tax?'1':'0';recalc(sh);setNo(sh,rec.bill);if(rec.cancel)sh.dataset.cancel='1';if(rec.uid)sh.dataset.uid=rec.uid;sheets[t].replaceWith(sh);sheets[t]=sh;show(t)}
 const esc=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const NAMES={sale:'Sale',repair:'Repair',adv:'Advance',loose:'Loose Gold',biscuit:'Biscuit',orn:'Ornaments',og:'Old Gold',pv:'Voucher'};
 function listBills(){const f=$('#hq').value.toLowerCase();
- $('#hlist').innerHTML=allBills().reverse().filter(b=>!b.del&&(NAMES[b.type]+' '+b.bill+' '+b.date+' '+b.v.map(d=>d[0]).join(' ')).toLowerCase().includes(f))
- .map(b=>`<div class="li"><span>${NAMES[b.type]}${b.tax?' (Tax)':''} ${esc(b.bill)} &middot; ${esc(b.date)}</span><span style="white-space:nowrap"><button data-t="${b.type}" data-b="${esc(b.bill)}">Edit</button> <button data-del="1" data-t="${b.type}" data-b="${esc(b.bill)}" style="background:#a83232;color:#fff">Delete</button></span></div>`).join('')||'<p>Bill onnum illa</p>'}
+ $('#hlist').innerHTML=allBills().reverse().filter(b=>!b.del&&(NAMES[b.type]+' '+b.bill+' '+b.date+(b.cancel?' cancelled ':' ')+b.v.map(d=>d[0]).join(' ')).toLowerCase().includes(f))
+ .map(b=>`<div class="li"><span>${NAMES[b.type]}${b.tax?' (Tax)':''} ${esc(b.bill)} &middot; ${esc(b.date)}${b.cancel?' <b style="color:#c00">CANCELLED</b>':''}</span><span style="white-space:nowrap"><button data-t="${b.type}" data-b="${esc(b.bill)}">Edit</button> ${b.type==='sale'&&!b.cancel?`<button data-can="1" data-t="sale" data-b="${esc(b.bill)}" style="background:#c77700;color:#fff">Cancel</button> `:''}<button data-del="1" data-t="${b.type}" data-b="${esc(b.bill)}" style="background:#a83232;color:#fff${b.cancel?';display:none':''}">Delete</button></span></div>`).join('')||'<p>Bill onnum illa</p>'}
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.sug'))$$('.sug').forEach(b=>b.classList.add('hide'))});
 $('#stage').addEventListener('input',e=>{const s=e.target.closest('.sheet');if(s)s.dataset.dirty='1'});
 $('#histbtn').onclick=()=>{syncBills();$('#hq').value='';listBills();$('#histd').showModal()};
 $('#hq').oninput=listBills;$('#hclose').onclick=()=>$('#histd').close();
 $('#hlist').onclick=e=>{const b=e.target.closest('button');if(!b)return;
- const r=allBills().find(x=>x.type===b.dataset.t&&x.bill===b.dataset.b);if(!r)return;if(b.dataset.del)return delBill(r);$('#histd').close();openBill(r)};
+ const r=allBills().find(x=>x.type===b.dataset.t&&x.bill===b.dataset.b);if(!r)return;if(b.dataset.del)return delBill(r);if(b.dataset.can)return cancelBill(r);$('#histd').close();openBill(r)};
 function fresh(type,no){const old=sheets[type],carry={usd:(q(old,'usd')||{}).value,rate:(q(old,'rate')||{}).value};
  while(allBills().some(b=>b.type===type&&b.bill===no)&&nextNo(no)!==no)no=nextNo(no);
  ls('jj_bill_'+type,no);const sh=build(type,carry);old.replaceWith(sh);sheets[type]=sh;show(cur)}
+function cancelBill(r){if(!confirm('Sale bill '+r.bill+' CANCEL cheyyatte? Thirichedukkaan pattilla.'))return;
+ const a=allBills(),d=a.find(b=>b.type===r.type&&b.bill===r.bill);if(!d)return;
+ d.uid=d.uid||rnd();d.cancel=true;d.sent=false;putBills(a);
+ const sh=sheets[d.type];if(sh.dataset.uid===d.uid||sh.dataset.old===d.bill){sh.dataset.cancel='1';delete sh.dataset.dirty}
+ listBills();syncBills()}
 function delBill(r){if(!confirm(NAMES[r.type]+' '+r.bill+' delete cheyyatte? Thirichu kittilla.'))return;
  const a=allBills(),i=a.findIndex(b=>b.type===r.type&&b.bill===r.bill);if(i<0)return;
  const d=a[i],sh=sheets[d.type],open=sh.dataset.old===d.bill,no=ls('jj_bill_'+d.type)||d.bill;
