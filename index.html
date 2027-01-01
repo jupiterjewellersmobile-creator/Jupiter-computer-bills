@@ -588,7 +588,7 @@ function syncBills(){if(!getJ('jj_cfg'))return chain;
    if(ls('jj_bill_'+r.type)===r.bill)ls('jj_bill_'+r.type,no)}}
   const list=await rpc('jj_bills',{}),m=new Map(list.map(r=>[r.uid,r]));
   allBills().forEach(r=>{if(!r.sent)m.set(r.uid,r)});
-  putBills([...m.values()].sort((x,y)=>x.date.localeCompare(y.date)));
+  putBills([...m.values()].sort(byDate));
   if($('#histd').open)listBills();$('#sstat').textContent='Sync aayi \u2713'})}
 function openBill(rec){const t=rec.type;if(sheets[t].dataset.dirty&&commit(sheets[t])===false)return;
  const sh=build(t),tb=$('tbody',sh);
@@ -599,8 +599,10 @@ function openBill(rec){const t=rec.type;if(sheets[t].dataset.dirty&&commit(sheet
  if(t==='repair')sh.dataset.tax=rec.tax?'1':'0';recalc(sh);setNo(sh,rec.bill);if(rec.cancel)sh.dataset.cancel='1';if(rec.uid)sh.dataset.uid=rec.uid;sheets[t].replaceWith(sh);sheets[t]=sh;show(t)}
 const esc=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const NAMES={sale:'Sale',repair:'Repair',adv:'Advance',loose:'Loose Gold',biscuit:'Biscuit',orn:'Ornaments',og:'Old Gold',pv:'Voucher'};
+function byDate(x,y){const k=d=>{const m=String(d||'').match(/^(\d{1,2})\D(\d{1,2})\D(\d{4})/);return m?m[3]+m[2].padStart(2,'0')+m[1].padStart(2,'0'):String(d||'').replace(/\D/g,'')};
+ return k(x.date).localeCompare(k(y.date))||String(x.bill).localeCompare(String(y.bill),undefined,{numeric:true})}
 function listBills(){const f=$('#hq').value.toLowerCase();
- $('#hlist').innerHTML=allBills().reverse().filter(b=>!b.del&&(NAMES[b.type]+' '+b.bill+' '+b.date+(b.cancel?' cancelled ':' ')+b.v.map(d=>d[0]).join(' ')).toLowerCase().includes(f))
+ $('#hlist').innerHTML=allBills().sort(byDate).reverse().filter(b=>!b.del&&(NAMES[b.type]+' '+b.bill+' '+b.date+(b.cancel?' cancelled ':' ')+b.v.map(d=>d[0]).join(' ')).toLowerCase().includes(f))
  .map(b=>`<div class="li"><span>${NAMES[b.type]}${b.tax?' (Tax)':''} ${esc(b.bill)} &middot; ${esc(b.date)}${b.cancel?' <b style="color:#c00">CANCELLED</b>':''}</span><span style="white-space:nowrap"><button data-t="${b.type}" data-b="${esc(b.bill)}">Edit</button> ${b.type==='sale'&&!b.cancel?`<button data-can="1" data-t="sale" data-b="${esc(b.bill)}" style="background:#c77700;color:#fff">Cancel</button> `:''}<button data-del="1" data-t="${b.type}" data-b="${esc(b.bill)}" style="background:#a83232;color:#fff${b.cancel?';display:none':''}">Delete</button></span></div>`).join('')||'<p>Bill onnum illa</p>'}
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.sug'))$$('.sug').forEach(b=>b.classList.add('hide'))});
 $('#stage').addEventListener('input',e=>{const s=e.target.closest('.sheet');if(s)s.dataset.dirty='1'});
