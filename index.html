@@ -494,10 +494,40 @@ async function doPrint(){dropClones();const sh=sheets[cur];if(await commit(sh)==
  if(c==='Both'){const k=sh.cloneNode(true),a=$$('input,select,textarea',sh),b=$$('input,select,textarea',k);
   a.forEach((x,i)=>b[i].value=x.value);k.classList.add('clone');$$('.copy',k).forEach(x=>x.textContent=P+' COPY');$('#stage').appendChild(k)}
  window.print()}
-/* PDF: print screen, file name = bill number */
+/* exact size PDF */
+const MOB=/Android|iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const lib=u=>new Promise((res,rej)=>{if($('script[src="'+u+'"]'))return res();const e=document.createElement('script');e.src=u;e.onload=res;e.onerror=()=>{e.remove();rej()};document.head.appendChild(e)});
+let pdfBusy=false;
+async function makePDF(){if(pdfBusy)return;const sh=sheets[cur];if(await commit(sh)===false)return;pdfBusy=true;
+ const hold=document.createElement('div');hold.style.cssText='position:absolute;left:-10000px;top:0';
+ try{await lib('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+  await lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  fitSheet(sh);const a4=document.body.classList.contains('a4'),size=a4?[210,297]:[148,210];
+  const pdf=new jspdf.jsPDF({unit:'mm',format:a4?'a4':'a5'}),c=$('#copies').value,P=sh.dataset.type==='og'?'CUSTOMER':'PARTY';
+  const labels=c==='Both'?['OFFICE',P]:[c==='Office'?'OFFICE':P];
+  const F=$$('input,select,textarea',sh),st=F.map(x=>{const s=getComputedStyle(x);return['font','color','textAlign','padding','margin','width','minHeight','letterSpacing'].map(k=>[k,k==='minHeight'?s.height:s[k]])});
+  document.body.appendChild(hold);
+  for(let i=0;i<labels.length;i++){const k=sh.cloneNode(true);k.style.zoom='1';k.style.boxShadow='none';
+   $$('input,select,textarea',k).forEach((x,j)=>{const o=F[j],d=document.createElement('div');st[j].forEach(([a,v])=>d.style[a]=v);d.style.whiteSpace='pre-wrap';d.style.flex=o.tagName==='TEXTAREA'?'1':'';d.className=x.className;
+    d.textContent=o.tagName==='SELECT'?(o.selectedOptions[0]||{}).text||'':o.value;x.replaceWith(d)});
+   $$('.noprint',k).forEach(x=>x.remove());$$('.copy',k).forEach(x=>x.textContent=labels[i]+' COPY');
+   hold.innerHTML='';hold.appendChild(k);
+   const cv=await html2canvas(k,{scale:3,backgroundColor:'#fff'});
+   if(i)pdf.addPage();pdf.addImage(cv.toDataURL('image/jpeg',.95),'JPEG',0,0,size[0],size[1])}
+  const name=(sh.dataset.type+'-'+q(sh,'bill').value).replace(/[^\w-]/g,'-')+'.pdf';
+  showPDF(new File([pdf.output('blob')],name,{type:'application/pdf'}))}
+ catch(e){alert('PDF undaakkaan pattiyilla. Internet nokki veendum amarthuka.')}
+ finally{hold.remove();pdfBusy=false}}
+function showPDF(f){const d=document.createElement('dialog'),url=URL.createObjectURL(f);
+ d.innerHTML='<h3 style="margin:0 0 10px">PDF ready</h3><button data-a="s">Print / Share</button> <button data-a="d">Save</button> <button data-a="x">Close</button>';
+ d.onclick=async e=>{const a=e.target.dataset.a;if(!a)return;
+  if(a==='s'&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(err){}return}
+  if(a!=='x'){const l=document.createElement('a');l.href=url;l.download=f.name;l.click();return}
+  d.close();d.remove();URL.revokeObjectURL(url)};
+ document.body.appendChild(d);d.showModal()}
+
+$('#pdfbtn').onclick=makePDF;
 const oldTitle=document.title;
-$('#pdfbtn').onclick=async()=>{const sh=sheets[cur];document.title=(sh.dataset.type+'-'+q(sh,'bill').value).replace(/[^\w-]/g,'-');
- await doPrint()};
 window.addEventListener('afterprint',()=>{document.title=oldTitle});
 window.addEventListener('afterprint',()=>{dropClones();$$('.copy').forEach(x=>x.textContent='OFFICE COPY')});
 
@@ -656,7 +686,7 @@ setTimeout(syncBills);
 ['sale','repair','adv','loose','biscuit','orn','og','pv'].forEach(t=>{sheets[t]=build(t);$('#stage').appendChild(sheets[t])});
 $$('.tab').forEach(b=>b.onclick=()=>show(b.dataset.t));
 $('#paper').onchange=e=>setPaper(e.target.value);
-$('#newbtn').onclick=newBill;$('#printbtn').onclick=doPrint;
+$('#newbtn').onclick=newBill;$('#printbtn').onclick=MOB?makePDF:doPrint;
 window.addEventListener('resize',fit);
 setPaper('a5');show('sale');
 })();
