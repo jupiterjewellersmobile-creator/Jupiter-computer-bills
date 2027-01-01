@@ -518,6 +518,11 @@ async function doPrint(){dropClones();const sh=sheets[cur];if(await commit(sh)==
 const MOB=/Android|iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 const lib=u=>new Promise((res,rej)=>{if($('script[src="'+u+'"]'))return res();const e=document.createElement('script');e.src=u;e.onload=res;e.onerror=()=>{e.remove();rej()};document.head.appendChild(e)});
 let pdfBusy=false;
+/* e.g. NAIF - Loose Gold - Party Copy - P1116.pdf */
+function fileName(sh,c){const v=k=>{const x=$('[data-k="'+k+'"]',sh);return x?x.value.trim():''},t=sh.dataset.type;
+ const w=v('sup').split(/\s+/),who=v('sup')?w.slice(0,/^al$/i.test(w[0])?2:1).join(' '):v('cname');
+ const copy=c==='Both'?'Both Copy':c==='Office'?'Office Copy':(t==='og'?'Customer':'Party')+' Copy';
+ return [who,t==='pv'?'Payment Voucher':NAMES[t],copy,v('bill')].filter(Boolean).join(' - ').replace(/[\\\/:*?"<>|\n]+/g,'-')+'.pdf'}
 async function makePDF(){if(pdfBusy)return;const sh=sheets[cur];if(await commit(sh)===false)return;pdfBusy=true;
  const hold=document.createElement('div');hold.style.cssText='position:absolute;left:-10000px;top:0';
  try{await lib('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
@@ -535,14 +540,14 @@ async function makePDF(){if(pdfBusy)return;const sh=sheets[cur];if(await commit(
    hold.innerHTML='';hold.appendChild(k);fitSheet(k,6);
    const cv=await html2canvas(k,{scale:3,backgroundColor:'#fff'});
    if(i)pdf.addPage();pdf.addImage(cv.toDataURL('image/jpeg',.95),'JPEG',0,0,size[0],size[1])}
-  const name=(sh.dataset.type+'-'+q(sh,'bill').value).replace(/[^\w-]/g,'-')+'.pdf';
+  const name=fileName(sh,c);
   showPDF(new File([pdf.output('blob')],name,{type:'application/pdf'}))}
  catch(e){alert('PDF undaakkaan pattiyilla. Internet nokki veendum amarthuka.')}
  finally{hold.remove();pdfBusy=false}}
 function showPDF(f){const d=document.createElement('dialog'),url=URL.createObjectURL(f);
  d.innerHTML='<h3 style="margin:0 0 10px">PDF ready</h3><button data-a="s">Send to customer</button> <button data-a="d">Save to folder</button> <button data-a="x">Close</button>';
  d.onclick=async e=>{const a=e.target.dataset.a;if(!a)return;
-  if(a==='s'&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(err){}return}
+  if((a==='s'||(a==='d'&&MOB&&!/Android/.test(navigator.userAgent)))&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(err){}return}
   if(a==='d'&&window.showSaveFilePicker){try{const h=await showSaveFilePicker({id:'jjbills',suggestedName:f.name,types:[{description:'PDF',accept:{'application/pdf':['.pdf']}}]});const w=await h.createWritable();await w.write(f);await w.close()}catch(err){if(err.name!=='AbortError')alert('Save aayilla')}return}
   if(a!=='x'){const l=document.createElement('a');l.href=url;l.download=f.name;l.click();return}
   d.close();d.remove();URL.revokeObjectURL(url)};
