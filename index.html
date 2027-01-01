@@ -28,6 +28,7 @@ body.a5{--W:148mm;--H:209.4mm;--fs:10pt;--pad:8mm}
 #stage{padding:16px;display:flex;justify-content:center;overflow:auto}
 .sheet{position:relative;display:none;flex-direction:column;background:#fff;width:var(--W);height:var(--H);padding:var(--pad);font-size:var(--fs);box-shadow:0 2px 14px #0003;zoom:var(--z,1);line-height:1.25}
 .sheet.active{display:flex}
+.sheet>*{flex-shrink:0}
 .sheet::before{content:'';position:absolute;inset:calc(var(--pad)*.42);border:1px solid var(--navy);pointer-events:none}
 
 .sheet input,.sheet select,.sheet textarea{font:inherit;font-weight:500;color:#000;border:0;border-bottom:1px dashed #9aa6bf;background:transparent;width:100%;padding:.18em .25em;outline:0;border-radius:0;min-width:0}
@@ -464,11 +465,15 @@ function locInput(sh,x){const k=x.dataset&&x.dataset.k;
  if(L0.length>=3)return;
  locT=setTimeout(async()=>{try{let L=await get(BBOX);if(id!==locN)return;if(L.length<3)L=L.concat(await get(''));if(id!==locN)return;draw(L)}catch(e){}},400);
  box.onpointerdown=e=>{const d=e.target.closest('div');if(!d)return;e.preventDefault();sh._skip=true;x.value=d.textContent;x.dispatchEvent(new Event('input',{bubbles:true}));sh._skip=false;box.classList.add('hide')}}
-function fitSheet(sh){if(!sh||!sh.classList.contains('active'))return;
+function fitFields(sh){$$('input',sh).forEach(x=>{x.style.fontSize='';if(!x.clientWidth)return;let f=parseFloat(getComputedStyle(x).fontSize),g=0;
+ while(x.scrollWidth>x.clientWidth+1&&f>6&&g++<30){f-=.5;x.style.fontSize=f+'px'}})}
+$('#stage').addEventListener('input',e=>{const s=e.target.closest('.sheet');if(s)setTimeout(()=>fitFields(s),0)});
+function fitSheet(sh,min=8){if(!sh||!sh.classList.contains('active'))return;
  const z=sh.style.zoom;sh.style.zoom='1';sh.style.fontSize='';let fs=parseFloat(getComputedStyle(sh).fontSize),g=0;
  const limit=sh.clientHeight-parseFloat(getComputedStyle(sh).paddingBottom),
  low=()=>Math.max(0,...[...sh.children].map(c=>c.offsetTop+c.offsetHeight));
- while((sh.scrollHeight>sh.clientHeight+1||low()>limit+1)&&fs>8&&g++<90){fs-=0.3;sh.style.fontSize=fs+'px'}
+ while((sh.scrollHeight>sh.clientHeight+1||low()>limit+1)&&fs>min&&g++<90){fs-=0.3;sh.style.fontSize=fs+'px'}
+ fitFields(sh);
  sh.style.zoom=z}
 function renum(sh){rows(sh).forEach((tr,i)=>tr.querySelector('.sr').textContent=i+1)}
 function show(t){cur=t;$$('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
@@ -505,13 +510,14 @@ async function makePDF(){if(pdfBusy)return;const sh=sheets[cur];if(await commit(
   fitSheet(sh);const a4=document.body.classList.contains('a4'),size=a4?[210,297]:[148,210];
   const pdf=new jspdf.jsPDF({unit:'mm',format:a4?'a4':'a5'}),c=$('#copies').value,P=sh.dataset.type==='og'?'CUSTOMER':'PARTY';
   const labels=c==='Both'?['OFFICE',P]:[c==='Office'?'OFFICE':P];
-  const F=$$('input,select,textarea',sh),st=F.map(x=>{const s=getComputedStyle(x);return['font','color','textAlign','padding','margin','width','minHeight','letterSpacing'].map(k=>[k,k==='minHeight'?s.height:s[k]])});
+  const F=$$('input,select,textarea',sh),al=F.map(x=>getComputedStyle(x).textAlign);
   document.body.appendChild(hold);
   for(let i=0;i<labels.length;i++){const k=sh.cloneNode(true);k.style.zoom='1';k.style.boxShadow='none';
-   $$('input,select,textarea',k).forEach((x,j)=>{const o=F[j],d=document.createElement('div');st[j].forEach(([a,v])=>d.style[a]=v);d.style.whiteSpace='pre-wrap';d.style.flex=o.tagName==='TEXTAREA'?'1':'';d.className=x.className;
+   $$('input,select,textarea',k).forEach((x,j)=>{const o=F[j],d=document.createElement('div');const kv=x.parentElement.classList.contains('kv'),inl=x.closest('.srow');d.className=x.className;if(o.dataset.k)d.dataset.k=o.dataset.k;
+    d.style.cssText='font-weight:500;padding:.18em .25em;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;text-align:'+al[j]+(kv?';margin:.1em .3em':inl?';display:inline-block':';width:100%')+(o.tagName==='TEXTAREA'?';flex:1':'');
     d.textContent=o.tagName==='SELECT'?(o.selectedOptions[0]||{}).text||'':o.value;x.replaceWith(d)});
    $$('.noprint',k).forEach(x=>x.remove());$$('.copy',k).forEach(x=>x.textContent=labels[i]+' COPY');
-   hold.innerHTML='';hold.appendChild(k);
+   hold.innerHTML='';hold.appendChild(k);fitSheet(k,6);
    const cv=await html2canvas(k,{scale:3,backgroundColor:'#fff'});
    if(i)pdf.addPage();pdf.addImage(cv.toDataURL('image/jpeg',.95),'JPEG',0,0,size[0],size[1])}
   const name=(sh.dataset.type+'-'+q(sh,'bill').value).replace(/[^\w-]/g,'-')+'.pdf';
@@ -596,7 +602,7 @@ function openBill(rec){const t=rec.type;if(sheets[t].dataset.dirty&&commit(sheet
  const fl=fields(sh),vals=rec.v.slice();if(t==='repair'&&vals.length===fl.length-1)vals.splice(fl.findIndex(x=>x.dataset.k==='cid'),0,['','']);
  if(t==='og'&&vals.length===fl.length-1)vals.splice(fl.findIndex(x=>x.dataset.k==='bbook'),0,['','']);
  fl.forEach((x,i)=>{const d=vals[i];if(!d)return;x.value=d[0];if(d[1])x.dataset.m=d[1]});
- if(t==='repair')sh.dataset.tax=rec.tax?'1':'0';recalc(sh);setNo(sh,rec.bill);if(rec.cancel)sh.dataset.cancel='1';if(rec.uid)sh.dataset.uid=rec.uid;sheets[t].replaceWith(sh);sheets[t]=sh;show(t)}
+ if(t==='repair')sh.dataset.tax=rec.tax?'1':'0';recalc(sh);setNo(sh,rec.bill);if(rec.cancel)sh.dataset.cancel='1';setTimeout(()=>fitFields(sh),50);if(rec.uid)sh.dataset.uid=rec.uid;sheets[t].replaceWith(sh);sheets[t]=sh;show(t)}
 const esc=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const NAMES={sale:'Sale',repair:'Repair',adv:'Advance',loose:'Loose Gold',biscuit:'Biscuit',orn:'Ornaments',og:'Old Gold',pv:'Voucher'};
 function byDate(x,y){const k=d=>{const m=String(d||'').match(/^(\d{1,2})\D(\d{1,2})\D(\d{4})/);return m?m[3]+m[2].padStart(2,'0')+m[1].padStart(2,'0'):String(d||'').replace(/\D/g,'')};
