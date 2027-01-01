@@ -158,7 +158,7 @@ document.getElementById('lf').onsubmit=e=>{e.preventDefault();
   <button id="savebtn">Save (Ctrl+S)</button>
   <button id="clrbtn">Clear</button>
   <button id="newbtn">New Bill</button>
-  <button class="go" id="printbtn">Print</button>
+  <button class="go" id="printbtn">Print</button><button id="pdfbtn" type="button">PDF</button>
 </div>
 <div id="stage"></div>
 <datalist id="supdl"></datalist>
@@ -476,7 +476,7 @@ function show(t){cur=t;$$('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t
 function chooseTax(v){const sh=sheets.repair;sh.dataset.tax=v;$('#taxd').close();recalc(sh)}
 function nextNo(s){s=String(s).replace(/-[A-Z]{2}$/,'');const m=s.match(/^(.*?)(\d+)$/);return m?m[1]+String(+m[2]+1).padStart(m[2].length,'0'):s}
 async function newBill(){const old=sheets[cur],bill=q(old,'bill').value,last=ls('jj_bill_'+cur);
- const prev=old.dataset.old;if(old.dataset.dirty)await commit(old);
+ const prev=old.dataset.old;if(old.dataset.dirty&&await commit(old)===false)return;
  const now=ls('jj_bill_'+cur)||last;
  let nb=prev&&last&&prev!==last?now:nextNo(q(old,'bill').value);
  if(getJ('jj_cfg'))while(allBills().some(b=>b.type===cur&&b.bill===nb)&&nextNo(nb)!==nb)nb=nextNo(nb);
@@ -487,12 +487,17 @@ function fit(){const st=$('#stage');const w=document.body.classList.contains('a4
 function setPaper(p){document.body.className=p;$('#pg').textContent='@page{size:'+(p==='a4'?'A4':'A5')+' portrait;margin:0}';fit();if(sheets[cur])fitSheet(sheets[cur])}
 window.addEventListener('beforeprint',()=>fitSheet(sheets[cur]));
 const dropClones=()=>$$('.sheet.clone').forEach(x=>x.remove());
-async function doPrint(){dropClones();const sh=sheets[cur];await commit(sh);fitSheet(sh);const c=$('#copies').value;
+async function doPrint(){dropClones();const sh=sheets[cur];if(await commit(sh)===false)return;fitSheet(sh);const c=$('#copies').value;
  const P=sh.dataset.type==='og'?'CUSTOMER':'PARTY';
  $$('.copy',sh).forEach(x=>x.textContent=(c==='Both'?'OFFICE':c==='Party'?P:c.toUpperCase())+' COPY');
  if(c==='Both'){const k=sh.cloneNode(true),a=$$('input,select,textarea',sh),b=$$('input,select,textarea',k);
   a.forEach((x,i)=>b[i].value=x.value);k.classList.add('clone');$$('.copy',k).forEach(x=>x.textContent=P+' COPY');$('#stage').appendChild(k)}
  window.print()}
+/* PDF: print screen, file name = bill number */
+const oldTitle=document.title;
+$('#pdfbtn').onclick=async()=>{const sh=sheets[cur];document.title=(sh.dataset.type+'-'+q(sh,'bill').value).replace(/[^\w-]/g,'-');
+ await doPrint()};
+window.addEventListener('afterprint',()=>{document.title=oldTitle});
 window.addEventListener('afterprint',()=>{dropClones();$$('.copy').forEach(x=>x.textContent='OFFICE COPY')});
 
 /* supplier dialog */
@@ -516,10 +521,9 @@ function allBills(){try{return JSON.parse(ls('jj_hist')||'[]')}catch(e){return[]
 function putBills(a){ls('jj_hist',JSON.stringify(a));if(ls('jj_hist')!==JSON.stringify(a))alert('Save aayilla! Storage full aano ennu nokkuka.');toFolder()}
 const rnd=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 function saveBill(sh){const type=sh.dataset.type,f=q(sh,'bill'),a=allBills(),cloud=!!getJ('jj_cfg');let bill=f.value,i;
- if(cloud){if(!sh.dataset.uid){while(a.some(b=>b.type===type&&b.bill===bill)&&nextNo(bill)!==bill)bill=nextNo(bill);f.value=bill;ls('jj_bill_'+type,bill)}
-  i=a.findIndex(b=>sh.dataset.uid?b.uid===sh.dataset.uid:b.type===type&&b.bill===bill)}
- else i=a.findIndex(b=>b.type===type&&b.bill===bill);
- if(i>=0&&sh.dataset.old!==bill&&sh.dataset.uid!==a[i].uid&&!confirm('Bill '+bill+' munpe save cheythittundu. Athinte mukalil ezhuthatte?'))return;
+ const mine=b=>sh.dataset.uid?b.uid===sh.dataset.uid:b.type===type&&b.bill===sh.dataset.old&&sh.dataset.old===bill;
+ if(a.some(b=>b.type===type&&b.bill===bill&&!b.del&&!mine(b))){alert({sale:'Sale',repair:'Repair',adv:'Advance',loose:'Loose Gold',biscuit:'Biscuit',orn:'Ornaments',og:'Old Gold',pv:'Voucher'}[type]+' bill '+bill+' already und! Vere number kodukkuka.');return}
+ i=a.findIndex(mine);
  if(type==='og')learnPlace((q(sh,'loc')||{}).value);
  const uid=sh.dataset.uid||(i>=0&&a[i].uid)||rnd();
  const rec={uid,type,bill,tax:sh.dataset.tax==='1',ok:i>=0&&!!a[i].ok,sent:false,date:(q(sh,'idate')||{}).value||'',rows:$$('tbody tr',sh).length,
@@ -537,22 +541,23 @@ const later=fn=>chain=chain.then(fn).catch(e=>{$('#sstat').textContent='Bill syn
 async function push(rec,isNew){const bill=await rpc('jj_bill',{p_rec:Object.assign({},rec,{dev,ok:true,sent:true}),p_new:isNew});
  patch(rec.uid,{bill,ok:true,sent:true});return bill}
 function setNo(sh,bill){q(sh,'bill').value=bill;sh.dataset.old=bill}
-function commit(sh){const rec=saveBill(sh);if(!rec||!getJ('jj_cfg'))return Promise.resolve();
+function commit(sh){const rec=saveBill(sh);if(!rec)return false;if(!getJ('jj_cfg'))return Promise.resolve();
  const type=rec.type,latest=ls('jj_bill_'+type)===rec.bill;
  return later(async()=>{let bill;
-  try{bill=await push(rec,!rec.ok)}
-  catch(e){if(!rec.ok&&!/-[A-Z]{2}$/.test(rec.bill)){bill=rec.bill+'-'+dev;patch(rec.uid,{bill});setNo(sh,bill)}
-   alert('Internet/sync illa. Bill ee device-il save aayi: '+(bill||rec.bill));throw e}
-  if(bill!==rec.bill){setNo(sh,bill);if(latest)ls('jj_bill_'+type,bill)}})}
+  try{bill=await push(rec,true)}
+  catch(e){alert('Internet/sync illa. Bill ee device-il save aayi: '+rec.bill);throw e}
+  if(bill!==rec.bill){alert('Bill '+rec.bill+' already und (vere device-il). Ee bill-inte number ippol '+bill+' aanu.');setNo(sh,bill);if(latest)ls('jj_bill_'+type,bill)}})}
 const hash=t=>{let h=5381;for(const c of t)h=(h*33^c.charCodeAt(0))>>>0;return h.toString(36)+t.length};
 function syncBills(){if(!getJ('jj_cfg'))return chain;
  return later(async()=>{const a=allBills();a.forEach(r=>{if(!r.uid)r.uid='old-'+hash(JSON.stringify([r.type,r.bill,r.v]))});putBills(a);
-  for(const r of a)if(!r.sent)await push(r,false);
+  for(const r of a)if(!r.sent){const no=await push(r,true);if(no!==r.bill){alert('Bill '+r.bill+' already und. Puthiya number: '+no);
+   Object.values(sheets).forEach(sh=>{if(sh.dataset.uid===r.uid)setNo(sh,no)});
+   if(ls('jj_bill_'+r.type)===r.bill)ls('jj_bill_'+r.type,no)}}
   const list=await rpc('jj_bills',{}),m=new Map(list.map(r=>[r.uid,r]));
   allBills().forEach(r=>{if(!r.sent)m.set(r.uid,r)});
   putBills([...m.values()].sort((x,y)=>x.date.localeCompare(y.date)));
   if($('#histd').open)listBills();$('#sstat').textContent='Sync aayi \u2713'})}
-function openBill(rec){const t=rec.type;if(sheets[t].dataset.dirty)commit(sheets[t]);
+function openBill(rec){const t=rec.type;if(sheets[t].dataset.dirty&&commit(sheets[t])===false)return;
  const sh=build(t),tb=$('tbody',sh);
  if(tb&&ROWS[t]){tb.innerHTML='';for(let i=0;i<rec.rows;i++)tb.insertAdjacentHTML('beforeend',ROWS[t]());renum(sh);fillSelects(sh)}
  const fl=fields(sh),vals=rec.v.slice();if(t==='repair'&&vals.length===fl.length-1)vals.splice(fl.findIndex(x=>x.dataset.k==='cid'),0,['','']);
