@@ -26,9 +26,16 @@ body.a5{--W:148mm;--H:209.4mm;--fs:10pt;--pad:8mm}
 #bar .go{background:var(--gold);color:#fff}
 #bar .sp{flex:1}
 #stage{padding:16px;display:flex;justify-content:center;overflow:auto}
-.sheet{position:relative;display:none;flex-direction:column;background:#fff;width:var(--W);height:var(--H);padding:var(--pad);font-size:var(--fs);box-shadow:0 2px 14px #0003;zoom:var(--z,1);line-height:1.25}
+.sheet{position:relative;display:none;flex-direction:column;background:#fff;width:var(--W);height:var(--H);padding:var(--pad);font-size:var(--fs);box-shadow:0 2px 14px #0003;flex-shrink:0;transform:scale(var(--z,1));transform-origin:0 0;margin:0 calc(var(--W)*(var(--z,1) - 1)) calc(var(--H)*(var(--z,1) - 1)) 0;line-height:1.25}
 .sheet.active{display:flex}
 .sheet>*{flex-shrink:0}
+body .sheet .wrapped{display:none!important}
+body .sheet input,body .sheet select,body .sheet textarea,body .sheet .wrapv{font-size:.85em}
+.sheet>.box{width:100%}
+.sheet:not([data-type=og]) .meta{grid-template-columns:1fr 1.25fr}
+.sheet:not([data-type=og]) .meta>.box:last-child .kv{grid-template-columns:52% 1fr}
+.sheet:not([data-type=og]) .meta>.box:last-child label{white-space:nowrap;font-size:.8em}
+.sheet .kv{grid-template-columns:36% 1fr}.sheet .sup .kv{grid-template-columns:25% 1fr}
 .sheet::before{content:'';position:absolute;inset:calc(var(--pad)*.42);border:1px solid var(--navy);pointer-events:none}
 
 .sheet input,.sheet select,.sheet textarea{font:inherit;font-weight:500;color:#000;border:0;border-bottom:1px dashed #9aa6bf;background:transparent;width:100%;padding:.18em .25em;outline:0;border-radius:0;min-width:0}
@@ -119,7 +126,7 @@ body .sheet[data-cancel]::after{content:'CANCELLED';position:absolute;left:50%;t
  html,body{background:#fff}
  #bar,.noprint,dialog{display:none!important}
  #stage{padding:0;display:block;overflow:visible}
- .sheet{box-shadow:none;zoom:1!important;margin:0;page-break-after:always;break-after:page}
+ .sheet{box-shadow:none;zoom:1!important;transform:none!important;margin:0!important;page-break-after:always;break-after:page}
  .sheet:not(.active){display:none!important}
  .sheet input,.sheet select,.sheet textarea{border:0!important;background:none!important;-webkit-appearance:none;appearance:none}
  .sheet select{background-image:none!important}
@@ -465,9 +472,17 @@ function locInput(sh,x){const k=x.dataset&&x.dataset.k;
  if(L0.length>=3)return;
  locT=setTimeout(async()=>{try{let L=await get(BBOX);if(id!==locN)return;if(L.length<3)L=L.concat(await get(''));if(id!==locN)return;draw(L)}catch(e){}},400);
  box.onpointerdown=e=>{const d=e.target.closest('div');if(!d)return;e.preventDefault();sh._skip=true;x.value=d.textContent;x.dispatchEvent(new Event('input',{bubbles:true}));sh._skip=false;box.classList.add('hide')}}
-function fitFields(sh){$$('input',sh).forEach(x=>{x.style.fontSize='';if(!x.clientWidth)return;let f=parseFloat(getComputedStyle(x).fontSize),g=0;
- while(x.scrollWidth>x.clientWidth+1&&f>6&&g++<30){f-=.5;x.style.fontSize=f+'px'}})}
-$('#stage').addEventListener('input',e=>{const s=e.target.closest('.sheet');if(s)setTimeout(()=>fitFields(s),0)});
+/* same size everywhere: long text wraps to the next line */
+function fitFields(sh){if(!sh)return;$$('.wrapv',sh).forEach(d=>d.remove());$$('.wrapped',sh).forEach(x=>x.classList.remove('wrapped'));
+ $$('input,select',sh).forEach(x=>{if(x===document.activeElement||!x.clientWidth)return;
+  const c=getComputedStyle(x),sel=x.tagName==='SELECT',t=sel?(x.selectedOptions[0]||{}).text||'':x.value;if(!t)return;
+  const m=document.createElement('span');m.textContent=t;m.style.cssText='position:absolute;visibility:hidden;white-space:pre;font-size:.85em;font-weight:'+c.fontWeight+';padding:0 .25em'+(sel?';padding-right:1.8em':'');
+  x.after(m);const fits=m.getBoundingClientRect().width<=x.getBoundingClientRect().width+1;m.remove();if(fits)return;
+  const d=document.createElement('div');d.className='wrapv';d.textContent=t;if(x.dataset.k)d.dataset.for=x.dataset.k;
+  d.style.cssText='font-weight:500;padding:.18em .25em;min-width:0;overflow-wrap:anywhere;text-align:'+c.textAlign+(x.parentElement.classList.contains('kv')?';margin:.1em .3em':';width:100%');
+  d.onclick=()=>{d.remove();x.classList.remove('wrapped');x.focus()};
+  x.after(d);x.classList.add('wrapped')})}
+['click','change','focusout'].forEach(ev=>$('#stage').addEventListener(ev,e=>{const s=e.target.closest('.sheet');if(s&&!e.target.closest('.wrapv'))setTimeout(()=>fitFields(s),250)}));
 function fitSheet(sh,min=8){if(!sh||!sh.classList.contains('active'))return;
  const z=sh.style.zoom;sh.style.zoom='1';sh.style.fontSize='';let fs=parseFloat(getComputedStyle(sh).fontSize),g=0;
  const limit=sh.clientHeight-parseFloat(getComputedStyle(sh).paddingBottom),
@@ -512,11 +527,11 @@ async function makePDF(){if(pdfBusy)return;const sh=sheets[cur];if(await commit(
   const labels=c==='Both'?['OFFICE',P]:[c==='Office'?'OFFICE':P];
   const F=$$('input,select,textarea',sh),al=F.map(x=>getComputedStyle(x).textAlign);
   document.body.appendChild(hold);
-  for(let i=0;i<labels.length;i++){const k=sh.cloneNode(true);k.style.zoom='1';k.style.boxShadow='none';
-   $$('input,select,textarea',k).forEach((x,j)=>{const o=F[j],d=document.createElement('div');const kv=x.parentElement.classList.contains('kv'),inl=x.closest('.srow');d.className=x.className;if(o.dataset.k)d.dataset.k=o.dataset.k;
-    d.style.cssText='font-weight:500;padding:.18em .25em;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;text-align:'+al[j]+(kv?';margin:.1em .3em':inl?';display:inline-block':';width:100%')+(o.tagName==='TEXTAREA'?';flex:1':'');
+  for(let i=0;i<labels.length;i++){const k=sh.cloneNode(true);k.style.zoom='1';k.style.transform='none';k.style.margin='0';k.style.boxShadow='none';
+   $$('input,select,textarea',k).forEach((x,j)=>{const o=F[j],d=document.createElement('div');x.classList.remove('wrapped');const kv=x.parentElement.classList.contains('kv'),inl=x.closest('.srow');d.className=x.className;if(o.dataset.k)d.dataset.k=o.dataset.k;
+    d.style.cssText='font-size:.85em;font-weight:500;padding:.18em .25em;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;text-align:'+al[j]+(kv?';margin:.1em .3em':inl?';display:inline-block':';width:100%')+(o.tagName==='TEXTAREA'?';flex:1':'');
     d.textContent=o.tagName==='SELECT'?(o.selectedOptions[0]||{}).text||'':o.value;x.replaceWith(d)});
-   $$('.noprint',k).forEach(x=>x.remove());$$('.copy',k).forEach(x=>x.textContent=labels[i]+' COPY');
+   $$('.noprint,.wrapv',k).forEach(x=>x.remove());$$('.copy',k).forEach(x=>x.textContent=labels[i]+' COPY');
    hold.innerHTML='';hold.appendChild(k);fitSheet(k,6);
    const cv=await html2canvas(k,{scale:3,backgroundColor:'#fff'});
    if(i)pdf.addPage();pdf.addImage(cv.toDataURL('image/jpeg',.95),'JPEG',0,0,size[0],size[1])}
